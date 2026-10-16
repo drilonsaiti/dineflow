@@ -1,7 +1,7 @@
 'use client';
 
 import {use, useState} from 'react';
-import {X} from 'lucide-react';
+import {ArrowUpRight, Check, Users, X} from 'lucide-react';
 import {useTables} from '@/hooks/useTables';
 import {useOrders, useOrdersForTable} from '@/hooks/useOrders';
 import {useClaimTable, useReleaseTable, useTableAssignments} from '@/hooks/useTableAssignments';
@@ -42,9 +42,9 @@ export default function TablesLivePage({params}: { params: Promise<{ venueId: st
     });
 
     return (
-        <div className="mx-auto max-w-5xl p-6">
-            <div className="flex items-center justify-between">
-                <h1 className="text-2xl">Tables</h1>
+        <div className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+                <div><p className="text-sm font-medium text-muted">Floor overview</p><h1 className="mt-1 text-3xl">Tables</h1><p className="mt-1 text-sm text-muted">Check table activity and jump into an order.</p></div>
                 <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-ink dark:text-white">
                     <Checkbox
                         checked={myTablesOnly}
@@ -54,52 +54,37 @@ export default function TablesLivePage({params}: { params: Promise<{ venueId: st
                 </label>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="mb-5 flex flex-wrap gap-2 text-sm">
+                <span className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-muted dark:border-gray-800 dark:bg-surface-dark-elevated"><strong className="text-ink dark:text-white">{tables.length}</strong> active tables</span>
+                <span className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-muted dark:border-gray-800 dark:bg-surface-dark-elevated"><strong className="text-ink dark:text-white">{Object.keys(activeCountByTable).length}</strong> with orders</span>
+                <span className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-muted dark:border-gray-800 dark:bg-surface-dark-elevated"><strong className="text-ink dark:text-white">{activeOrders.length}</strong> open orders</span>
+            </div>
+            {visibleTables.length === 0 ? <div className="rounded-xl border border-dashed border-hairline bg-canvas p-10 text-center dark:border-gray-800 dark:bg-surface-dark-elevated"><Users className="mx-auto h-8 w-8 text-muted-soft"/><p className="mt-3 font-medium text-ink dark:text-white">No tables to show</p><p className="mt-1 text-sm text-muted">{myTablesOnly ? 'You have not claimed any tables yet.' : 'Add tables in Tables & QR to set up your floor.'}</p></div> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {visibleTables.map((table) => {
                     const count = activeCountByTable[table.id] ?? 0;
                     const assignment = assignments.find((a) => a.tableId === table.id);
                     return (
                         <div
                             key={table.id}
-                            className={`rounded-xl border p-4 transition-colors ${
-                                count > 0
-                                    ? 'border-ink bg-surface-card dark:border-white dark:bg-surface-dark-elevated'
-                                    : 'border-hairline bg-canvas dark:border-gray-800 dark:bg-surface-dark-elevated'
-                            }`}
+                            className={`rounded-lg border bg-canvas p-5 transition-colors dark:bg-surface-dark-elevated ${count > 0 ? 'border-primary/50 dark:border-primary/60' : 'border-hairline dark:border-white/10'}`}
                         >
-                            <button onClick={() => setSelectedTableId(table.id)} className="w-full text-left">
-                                <p className="font-medium text-ink dark:text-white">{table.label}</p>
-                                {table.area && <p className="text-xs text-muted">{table.area.name}</p>}
-                                {count > 0 && (
-                                    <p className="mt-1 text-sm font-semibold text-ink dark:text-white">
-                                        {count} active order{count === 1 ? '' : 's'}
-                                    </p>
-                                )}
+                            <button onClick={() => setSelectedTableId(table.id)} className="flex w-full items-start justify-between gap-3 text-left">
+                                <div><p className="text-lg font-semibold text-ink dark:text-white">{table.label}</p><p className="mt-0.5 text-sm text-muted">{table.area?.name ?? 'Main floor'}</p></div>
+                                <span className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium ${count > 0 ? 'bg-primary/15 text-primary dark:text-[#aab1ff]' : 'bg-surface-card text-muted dark:bg-white/5 dark:text-gray-400'}`}><span className={`h-1.5 w-1.5 rounded-full ${count > 0 ? 'bg-primary dark:bg-[#828fff]' : 'bg-gray-500'}`}/>{count > 0 ? 'In service' : 'Available'}</span>
                             </button>
-                            <div className="mt-2 flex items-center justify-between text-xs">
-                                <span className="text-muted">
-                                    {assignment ? `Claimed: ${assignment.user.fullName ?? assignment.user.email}` : 'Unclaimed'}
-                                </span>
+                            <div className="mt-5 flex items-center justify-between border-t border-hairline pt-4 dark:border-gray-700">
+                                <div><p className="text-sm font-medium text-ink dark:text-white">{count} open order{count === 1 ? '' : 's'}</p><p className="mt-1 text-xs text-muted">{assignment ? assignment.user.fullName ?? assignment.user.email : 'No server assigned'}</p></div>
                                 {assignment?.userId === currentUserId ? (
-                                    <button onClick={() => releaseMutation.mutate(table.id)}
-                                            className="font-medium text-error hover:underline">
-                                        Release
-                                    </button>
+                                    <button onClick={() => releaseMutation.mutate(table.id)} className="rounded-lg p-2 text-muted hover:bg-error/10 hover:text-error" aria-label={`Release ${table.label}`} title="Release table"><Check className="h-4 w-4"/></button>
                                 ) : (
-                                    <button onClick={() => claimMutation.mutate(table.id)}
-                                            className="font-medium text-ink hover:underline dark:text-white">
-                                        Claim
-                                    </button>
+                                    <button onClick={() => claimMutation.mutate(table.id)} className="rounded-lg border border-hairline px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-card dark:border-gray-700 dark:text-white dark:hover:bg-gray-800">Claim</button>
                                 )}
-
-                                <a href={`/admin/${venueId}/take-order/${table.id}`} className="text-brand underline">
-                                    Take order
-                                </a>
                             </div>
+                            <a href={`/admin/${venueId}/take-order/${table.id}`} className="mt-3 flex min-h-10 items-center justify-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-white transition-colors hover:bg-primary-active">Take order <ArrowUpRight className="h-4 w-4"/></a>
                         </div>
                     );
                 })}
-            </div>
+            </div>}
 
             <Dialog open={!!selectedTableId} onOpenChange={(open) => !open && setSelectedTableId(null)}>
                 <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">

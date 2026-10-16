@@ -3,28 +3,20 @@
 import Link from 'next/link';
 import {usePathname, useRouter} from 'next/navigation';
 import {useState} from 'react';
-import {ChevronDown, Menu, X} from 'lucide-react';
+import {BarChart3, ChefHat, ClipboardList, LayoutDashboard, LogOut, Menu, QrCode, Settings, Users, Utensils, X} from 'lucide-react';
 import {supabase} from '@/lib/supabase';
-import {ThemeToggle} from '@/components/ThemeToggle';
-import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from "@/components/ui/Select";
-import {DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem} from "@/components/ui/DropdownMenu";
-import {Dialog, DialogContent} from "@/components/ui/Dialog";
-import {useMyMembership, useVenuesMine} from "@/hooks/useVenues";
+import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/Select';
+import {Dialog, DialogContent} from '@/components/ui/Dialog';
+import {useMyMembership, useVenuesMine} from '@/hooks/useVenues';
 
-interface VenueSummary {
-    id: string;
-    name: string;
-    slug: string;
-}
+const iconMap = {Orders: ClipboardList, Tables: Utensils, Menu: ChefHat, 'Tables & QR': QrCode, Analytics: BarChart3, Staff: Users, 'Z-report': LayoutDashboard, Settings};
 
 export function AdminNav() {
     const pathname = usePathname();
     const router = useRouter();
     const [mobileOpen, setMobileOpen] = useState(false);
-
     const match = pathname?.match(/^\/admin\/([^/]+)/);
     const venueId = match && !['login', 'onboarding'].includes(match[1]) ? match[1] : null;
-
     const {data: venues = []} = useVenuesMine();
     const {data: membership} = useMyMembership(venueId ?? '');
     const isOwnerOrManager = membership ? ['OWNER', 'MANAGER'].includes(membership.role) : false;
@@ -34,186 +26,42 @@ export function AdminNav() {
         router.replace('/admin/login');
     }
 
-    const primaryLinks = venueId
-        ? [
-            {href: `/admin/${venueId}/dashboard`, label: 'Orders'},
-            {href: `/admin/${venueId}/tables-live`, label: 'Tables'},
-            ...(isOwnerOrManager ? [{href: `/admin/${venueId}/menu`, label: 'Menu'}] : []),
-        ]
-        : [];
+    const links = venueId ? [
+        {href: `/admin/${venueId}/dashboard`, label: 'Orders'},
+        {href: `/admin/${venueId}/tables-live`, label: 'Tables'},
+        ...(isOwnerOrManager ? [
+            {href: `/admin/${venueId}/menu`, label: 'Menu'},
+            {href: `/admin/${venueId}/tables`, label: 'Tables & QR'},
+            {href: `/admin/${venueId}/analytics`, label: 'Analytics'},
+            {href: `/admin/${venueId}/staff`, label: 'Staff'},
+            {href: `/admin/${venueId}/z-report`, label: 'Z-report'},
+            {href: `/admin/${venueId}/settings`, label: 'Settings'},
+        ] : []),
+    ] : [];
 
-    const secondaryLinks =
-        venueId && isOwnerOrManager
-            ? [
-                {href: `/admin/${venueId}/tables`, label: 'Tables & QR'},
-                {href: `/admin/${venueId}/analytics`, label: 'Analytics'},
-                {href: `/admin/${venueId}/staff`, label: 'Staff'},
-                {href: `/admin/${venueId}/z-report`, label: 'Z-report'},
-                {href: `/admin/${venueId}/settings`, label: 'Settings'},
-            ]
-            : [];
-
-    const allLinks = [...primaryLinks, ...secondaryLinks];
-
-    function isActive(href: string) {
-        return pathname === href || pathname?.startsWith(`${href}/`);
-    }
-
-    const moreIsActive = secondaryLinks.some((l) => isActive(l.href));
-
-    return (
-        <header className="border-b border-hairline bg-canvas dark:border-gray-800 dark:bg-surface-dark">
-            <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3">
-                <div className="flex min-w-0 items-center gap-6">
-                    <Link href="/admin" className="shrink-0 font-display font-semibold text-ink dark:text-white">
-                        DineFlow
-                    </Link>
-
-                    {venues.length > 0 && (
-                        <Select
-                            value={venueId ?? undefined}
-                            onValueChange={(id) => router.push(`/admin/${id}/dashboard`)}
-                        >
-                            <SelectTrigger className="hidden w-40 shrink-0 md:flex">
-                                <SelectValue placeholder="Switch venue…"/>
-                            </SelectTrigger>
-                            <SelectContent>
-                                {venues.map((v) => (
-                                    <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    )}
-
-                    <nav className="hidden min-w-0 items-center gap-1 overflow-x-auto text-sm font-medium md:flex">
-                        {primaryLinks.map((l) => (
-                            <Link
-                                key={l.href}
-                                href={l.href}
-                                className={`shrink-0 border-b-2 px-1 py-4 transition-colors ${
-                                    isActive(l.href)
-                                        ? 'border-ink text-ink dark:border-white dark:text-white'
-                                        : 'border-transparent text-muted hover:text-ink dark:hover:text-white'
-                                }`}
-                            >
-                                {l.label}
-                            </Link>
-                        ))}
-
-                        {secondaryLinks.length > 0 && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <button
-                                        className={`ml-2 flex shrink-0 items-center gap-1 border-b-2 px-1 py-4 transition-colors ${
-                                            moreIsActive
-                                                ? 'border-ink text-ink dark:border-white dark:text-white'
-                                                : 'border-transparent text-muted hover:text-ink dark:hover:text-white'
-                                        }`}
-                                    >
-                                        More
-                                        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-                                    </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent>
-                                    {secondaryLinks.map((l) => (
-                                        <DropdownMenuItem key={l.href} asChild>
-                                            <Link href={l.href} className={isActive(l.href) ? 'font-semibold' : ''}>
-                                                {l.label}
-                                            </Link>
-                                        </DropdownMenuItem>
-                                    ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
-                    </nav>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-3">
-                    <div className="hidden items-center gap-3 md:flex">
-                        <ThemeToggle/>
-                        <button onClick={signOut}
-                                className="text-sm font-medium text-muted hover:text-ink dark:hover:text-white">
-                            Sign out
-                        </button>
-                    </div>
-
-                    <button
-                        onClick={() => setMobileOpen(true)}
-                        className="flex h-10 w-10 items-center justify-center rounded-md text-ink dark:text-white md:hidden"
-                        aria-label="Open menu"
-                    >
-                        <Menu className="h-5 w-5" aria-hidden />
-                    </button>
-                </div>
+    const navigation = (mobile = false) => (
+        <>
+            <div className="mb-7 flex items-center gap-3 px-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-white"><Utensils className="h-5 w-5"/></div>
+                <div><p className="font-display text-lg font-semibold leading-tight text-ink dark:text-white">DineFlow</p><p className="text-xs text-muted">Restaurant workspace</p></div>
+                {mobile && <button className="ml-auto rounded-lg p-2 text-muted hover:bg-surface-card" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X className="h-5 w-5"/></button>}
             </div>
-
-            <Dialog open={mobileOpen} onOpenChange={setMobileOpen}>
-                <DialogContent className="left-0 top-0 h-full w-full max-w-none translate-x-0 translate-y-0 rounded-none p-0 sm:hidden">
-                    <div className="flex items-center justify-between border-b border-hairline p-4 dark:border-gray-800">
-                        <span className="font-display font-semibold text-ink dark:text-white">DineFlow</span>
-                        <button
-                            onClick={() => setMobileOpen(false)}
-                            className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-surface-card dark:hover:bg-surface-dark-elevated"
-                            aria-label="Close menu"
-                        >
-                            <X className="h-4 w-4" aria-hidden />
-                        </button>
-                    </div>
-
-                    <div className="flex-1 overflow-y-auto p-4">
-                        {venues.length > 0 && (
-                            <div className="mb-4">
-                                <Select
-                                    value={venueId ?? undefined}
-                                    onValueChange={(id) => {
-                                        setMobileOpen(false);
-                                        router.push(`/admin/${id}/dashboard`);
-                                    }}
-                                >
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Switch venue…"/>
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {venues.map((v) => (
-                                            <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                        )}
-
-                        <nav className="flex flex-col gap-1">
-                            {allLinks.map((l) => (
-                                <Link
-                                    key={l.href}
-                                    href={l.href}
-                                    onClick={() => setMobileOpen(false)}
-                                    className={`flex min-h-[44px] items-center rounded-md px-3 text-base font-medium ${
-                                        isActive(l.href)
-                                            ? 'bg-surface-card text-ink dark:bg-surface-dark-elevated dark:text-white'
-                                            : 'text-body dark:text-gray-300'
-                                    }`}
-                                >
-                                    {l.label}
-                                </Link>
-                            ))}
-                        </nav>
-                    </div>
-
-                    <div className="flex items-center justify-between border-t border-hairline p-4 dark:border-gray-800">
-                        <ThemeToggle/>
-                        <button
-                            onClick={() => {
-                                setMobileOpen(false);
-                                signOut();
-                            }}
-                            className="text-sm font-medium text-muted"
-                        >
-                            Sign out
-                        </button>
-                    </div>
-                </DialogContent>
-            </Dialog>
-        </header>
+            {venues.length > 0 && <div className="mb-6 px-2"><p className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-wider text-muted">Workspace</p><Select value={venueId ?? undefined} onValueChange={(id) => {setMobileOpen(false); router.push(`/admin/${id}/dashboard`);}}><SelectTrigger className="w-full"><SelectValue placeholder="Choose a venue…"/></SelectTrigger><SelectContent>{venues.map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}</SelectContent></Select></div>}
+            <p className="mb-2 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted">Manage</p>
+            <nav className="space-y-1">
+                {links.map((link) => {
+                    const Icon = iconMap[link.label as keyof typeof iconMap];
+                    const active = pathname === link.href || (link.label === 'Tables' && pathname === link.href) || pathname?.startsWith(`${link.href}/`);
+                    return <Link key={link.href} href={link.href} onClick={() => setMobileOpen(false)} aria-current={active ? 'page' : undefined} className={`flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${active ? 'bg-primary/10 text-primary dark:bg-white/10 dark:text-white' : 'text-body hover:bg-surface-card hover:text-ink dark:text-gray-300 dark:hover:bg-surface-dark-elevated dark:hover:text-white'}`}><Icon className="h-[18px] w-[18px]" aria-hidden/><span>{link.label}</span>{active && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-primary dark:bg-white"/>}</Link>;
+                })}
+            </nav>
+            <div className="mt-auto border-t border-white/10 pt-4"><div className="px-3"><p className="truncate text-sm font-medium text-white">Your account</p><p className="text-xs capitalize text-gray-400">{membership?.role?.toLowerCase() ?? 'Workspace'}</p></div><button onClick={signOut} className="mt-3 flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-sm text-gray-400 transition-colors hover:bg-white/5 hover:text-white"><LogOut className="h-[18px] w-[18px]"/>Sign out</button></div>
+        </>
     );
+
+    return <>
+        <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-hairline bg-canvas px-3 py-6 dark:border-gray-800 dark:bg-surface-dark lg:flex">{navigation()}</aside>
+        <div className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-hairline bg-canvas/95 px-4 backdrop-blur dark:border-gray-800 dark:bg-surface-dark/95 lg:hidden"><button onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-ink hover:bg-surface-card dark:text-white" aria-label="Open navigation"><Menu className="h-5 w-5"/></button><span className="font-display font-semibold text-ink dark:text-white">DineFlow</span></div>
+        <Dialog open={mobileOpen} onOpenChange={setMobileOpen}><DialogContent className="left-0 top-0 flex h-full w-[min(86vw,300px)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none border-r border-hairline p-5 dark:border-gray-800 sm:hidden">{navigation(true)}</DialogContent></Dialog>
+    </>;
 }

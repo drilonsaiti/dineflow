@@ -42,7 +42,7 @@ export default function AdminLayout({children}: { children: ReactNode }) {
     }
 
     return (
-        <div className="min-h-screen bg-surface-soft dark:bg-surface-dark">
+        <div className="admin-workspace dark min-h-screen bg-surface-soft text-body dark:bg-surface-dark dark:text-gray-100 lg:pl-64">
             <AdminNav/>
             {children}
         </div>
