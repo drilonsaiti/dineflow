@@ -9,13 +9,14 @@ export interface MenuItem {
     photoUrl: string | null;
     priceCents: number;
     isAvailable: boolean;
+    isChefRecommendation?: boolean;
     displayOrder: number;
     tags: { tag: Tag }[];
     modifierGroups: ModifierGroup[];
     stockCount: number | null;
     lowStockThreshold: number | null;
     availableFrom?: string
-    availableTo?: string;
+    availableTo?: string | null;
     translations: {};
 }
 
@@ -47,6 +48,10 @@ export interface PublicMenuItem {
     photoUrl: string | null;
     priceCents: number;
     isAvailable: boolean;
+    isRecommended: boolean;
+    orderCountToday: number;
+    availableTo: string | null;
+    stockCount: number | null;
 
     tags: {
         tag: {

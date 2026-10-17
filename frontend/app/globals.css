@@ -14,20 +14,37 @@ h1, h2, h3 {
     letter-spacing: -0.02em;
 }
 
+/* UI icons inherit their button text color. Give unstyled icons a light
+   default in dark mode and remap the common light-mode ink token. */
+.dark svg:not([class*="text-"]) {
+    color: #d0d6e0;
+}
+
+.dark svg.lucide.text-ink {
+    color: #f7f8f8;
+}
+
+.dark .text-muted {
+    color: #a1a1aa;
+}
+
+.dark .text-muted-soft {
+    color: #8a8f98;
+}
+
 :focus-visible {
     outline: 2px solid theme('colors.primary');
     outline-offset: 2px;
 }
 
 .dark :focus-visible {
-    outline-color: theme('colors.canvas');
+    outline-color: theme('colors.primary');
 }
 
 @layer components {
     .btn-primary {
         @apply inline-flex min-h-[44px] items-center justify-center rounded-md bg-primary px-5 py-2.5
-        text-sm font-semibold text-white transition-colors active:bg-primary-active disabled:opacity-50
-        dark:bg-white dark:text-ink dark:active:bg-gray-200;
+        text-sm font-semibold text-white transition-colors hover:bg-primary-active active:bg-primary-active disabled:opacity-50;
     }
 
     .btn-secondary {
@@ -56,7 +73,7 @@ h1, h2, h3 {
     }
 
     .card {
-        @apply rounded-lg border border-hairline bg-canvas p-6 shadow-card dark:border-gray-800 dark:bg-surface-dark-elevated;
+        @apply rounded-lg border border-hairline bg-canvas p-6 shadow-card dark:border-white/10 dark:bg-surface-dark-elevated dark:shadow-none;
     }
 
     .card-soft {

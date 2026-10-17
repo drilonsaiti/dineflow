@@ -10,6 +10,16 @@
     "excludeAllergens": "Excluir (alérgenos)",
     "noItemsMatchFilters": "Ningún artículo de esta categoría coincide con tus filtros."
   },
+  "recommendation": {
+    "badge": "Recomendación del chef",
+    "limitedQuantity": "Cantidad limitada",
+    "remaining": "Quedan {n}",
+    "until": "Disponible hasta las {time}"
+  },
+  "popular": {
+    "title": "Popular hoy",
+    "ordersToday": "{n} pedidos hoy"
+  },
   "itemDetail": {
     "required": "Obligatorio",
     "optional": "Opcional",

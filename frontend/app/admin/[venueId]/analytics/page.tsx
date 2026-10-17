@@ -43,10 +43,10 @@ export default function AnalyticsPage({
 
     return (
         <RequireOwnerOrManager venueId={venueId}>
-            <div className="mx-auto max-w-4xl space-y-8 p-6">
+            <div className="mx-auto max-w-7xl space-y-7 p-4 sm:p-6 lg:p-8">
                 {/* Header */}
-                <div className="flex items-center justify-between">
-                    <h1 className="text-2xl">Analytics</h1>
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                    <div><p className="text-sm font-medium text-muted">Your service at a glance</p><h1 className="mt-1 text-3xl">Analytics</h1><p className="mt-1 text-sm text-muted">Understand what’s working and when your team is busiest.</p></div>
 
                     <div className="flex items-center gap-2">
                         <input type="date" value={exportSince} onChange={(e) => setExportSince(e.target.value)} className="input text-sm" />
@@ -307,7 +307,7 @@ export default function AnalyticsPage({
 
                                 <Bar
                                     dataKey="count"
-                                    fill="#111111"
+                                    fill="#5e6ad2"
                                     radius={[3, 3, 0, 0]}
                                 />
                             </BarChart>

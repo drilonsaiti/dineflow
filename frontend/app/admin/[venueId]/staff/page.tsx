@@ -46,16 +46,17 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
 
     return (
         <RequireOwnerOrManager venueId={venueId}>
-            <div className="mx-auto max-w-xl p-6 space-y-6">
-                <h1 className="text-2xl">Staff</h1>
+            <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6 lg:p-8">
+                <header><p className="text-sm font-medium text-muted">Your team</p><h1 className="mt-1 text-3xl">Staff</h1><p className="mt-1 text-sm text-muted">Give your team secure access to the service tools they need.</p></header>
 
-                <p className="text-xs text-muted">
+                <p className="max-w-2xl text-sm text-muted">
                     Pick a PIN and tell the employee directly (in person, by text) — this is what they'll use to sign in
                     at{' '}
                     <code>/staff-login</code>.
                 </p>
 
-                <form onSubmit={invite} className="card-soft flex flex-wrap items-end gap-3">
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+                <form onSubmit={invite} className="card-soft flex h-fit flex-wrap items-end gap-3">
                     <div className="flex-1 min-w-[180px]">
                         <label className="block text-xs font-medium text-muted">Email</label>
                         <input type="email" required className="input mt-1" value={email}
@@ -87,12 +88,12 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
                         </Select>
                     </div>
                     <button type="submit" disabled={inviteMutation.isPending} className="btn-primary">
-                        {inviteMutation.isPending ? 'Inviting…' : 'Send invite'}
+                        {inviteMutation.isPending ? 'Adding…' : 'Add team member'}
                     </button>
                     {error && <p className="w-full text-sm text-error">{error}</p>}
                 </form>
 
-                <ul className="divide-y divide-hairline card p-0">
+                <ul className="divide-y divide-hairline card !p-0 dark:divide-white/10">
                     {members.map((m) => (
                         <li key={m.user.id} className="flex items-center justify-between p-4">
                             <div>
@@ -113,6 +114,7 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
                         </li>
                     ))}
                 </ul>
+                </div>
 
                 <ConfirmDialog
                     open={!!pendingRemove}

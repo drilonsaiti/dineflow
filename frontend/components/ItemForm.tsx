@@ -1,6 +1,7 @@
 'use client';
 
 import {useRef, useState} from 'react';
+import {ChevronDown} from 'lucide-react';
 import {centsToInput, inputToCents} from '@/lib/money';
 import {MenuItem} from '@/types/menu';
 import {ModifierGroup} from '@/types/modifier';
@@ -34,6 +35,7 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
     const [lowStockThreshold, setLowStockThreshold] = useState(existing?.lowStockThreshold?.toString() ?? '');
     const [availableFrom, setAvailableFrom] = useState(existing?.availableFrom ?? '');
     const [availableTo, setAvailableTo] = useState(existing?.availableTo ?? '');
+    const [isChefRecommendation, setIsChefRecommendation] = useState(existing?.isChefRecommendation ?? false);
     const [translations, setTranslations] = useState<Record<string, { name?: string; description?: string }>>(existing?.translations ?? {});
     const [translationLang, setTranslationLang] = useState('es');
     const { data: venueBasics } = useVenueBasics(venueId);
@@ -109,6 +111,7 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
             tagIds: selectedTagIds,
             availableFrom: availableFrom || undefined,
             availableTo: availableTo || undefined,
+            isChefRecommendation,
             translations: Object.keys(cleanedTranslations).length > 0 ? cleanedTranslations : undefined,
         };
 
@@ -170,6 +173,11 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
                 </div>
             </div>
 
+            <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-ink dark:text-white">
+                <Checkbox checked={isChefRecommendation} onCheckedChange={(checked) => setIsChefRecommendation(checked === true)} />
+                Chef’s recommendation
+            </label>
+
             <div className="flex gap-3">
                 <div className="flex-1">
                     <label className="block text-xs font-medium text-muted">Available from (optional)</label>
@@ -205,6 +213,10 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
                            onChange={handleFileSelected}/>
                 </div>
             </div>
+
+            <details className="group rounded-lg border border-hairline bg-canvas p-3 dark:border-white/10 dark:bg-surface-dark">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-ink marker:hidden dark:text-white"><span className="min-w-0 flex-1">More options <span className="ml-1 text-xs font-normal text-muted">stock, add-ons and translations</span></span><ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden /></summary>
+                <div className="mt-4 space-y-4">
 
             <div className="flex gap-3">
                 <div className="flex-1">
@@ -348,6 +360,9 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
                     </>
                 )}
             </div>
+
+                </div>
+            </details>
 
             <div className="flex gap-2">
                 <button type="submit" disabled={saveItemMutation.isPending} className="btn-primary">

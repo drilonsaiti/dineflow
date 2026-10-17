@@ -263,10 +263,6 @@ function HeaderLanguageSelector() {
     const {lang, setLang} = useCustomerLang();
     const supportedLanguages = useVenueLanguagesPublic();
 
-    if (supportedLanguages.length === 0) {
-        return null;
-    }
-
     return (
         <Select
             value={lang || 'en'}

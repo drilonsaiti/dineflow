@@ -129,7 +129,9 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
 
     return (
         <RequireOwnerOrManager venueId={venueId}>
-            <div className="mx-auto max-w-lg p-6 space-y-8">
+            <div className="mx-auto max-w-6xl space-y-7 p-4 sm:p-6 lg:p-8">
+                <header><p className="text-sm font-medium text-muted">Workspace</p><h1 className="mt-1 text-3xl">Settings</h1><p className="mt-1 text-sm text-muted">Make your ordering experience feel like your venue.</p></header>
+                <form onSubmit={save} className="space-y-6">
                 <div className="flex flex-wrap gap-4">
                     <div>
                         <label className="block text-sm font-medium text-ink dark:text-white">Brand color</label>
@@ -150,7 +152,7 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                     </div>
                 </div>
 
-                <div>
+                <div className="rounded-lg border border-hairline bg-canvas p-5 dark:border-white/10 dark:bg-surface-dark-elevated">
                     <label className="block text-sm font-medium text-ink dark:text-white">Menu languages</label>
                     <p className="mt-1 text-xs text-muted">
                         English (your default menu text) is always shown. Pick any additional languages you've
@@ -217,7 +219,7 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                     </p>
                 </div>
 
-                <form onSubmit={save} className="space-y-5 border-t border-hairline pt-6 dark:border-gray-800">
+                <section className="space-y-5 rounded-lg border border-hairline bg-canvas p-5 dark:border-white/10 dark:bg-surface-dark-elevated">
                     <h2 className="text-lg">Notification settings</h2>
                     <div>
                         <label className="block text-sm font-medium text-ink dark:text-white">Staff alert webhook
@@ -271,6 +273,7 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                     <button type="submit" disabled={updateMutation.isPending} className="btn-primary">
                         {updateMutation.isPending ? 'Saving…' : 'Save'}
                     </button>
+                </section>
                 </form>
 
                 <div className="border-t border-hairline pt-6 dark:border-gray-800">

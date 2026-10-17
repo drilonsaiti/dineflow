@@ -2,7 +2,7 @@
 
 import {use, useState} from 'react';
 import {useQueryClient} from '@tanstack/react-query';
-import {TriangleAlert} from 'lucide-react';
+import {ChevronDown, TriangleAlert} from 'lucide-react';
 import {
     useDeleteCategory,
     useDeleteItem,
@@ -55,10 +55,8 @@ export default function MenuAdminPage({params}: { params: Promise<{ venueId: str
 
     return (
         <RequireOwnerOrManager venueId={venueId}>
-            <div className="mx-auto max-w-3xl space-y-8 p-6">
-                <div className="flex items-center justify-between">
-                    <h1 className="text-2xl">Menu</h1>
-                </div>
+            <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+                <header><p className="text-sm font-medium text-muted">Keep things fresh</p><h1 className="mt-1 text-3xl">Menu</h1><p className="mt-1 text-sm text-muted">Update dishes, prices and availability for your guests.</p></header>
 
                 {lowStockItems.length > 0 && (
                     <div
@@ -69,16 +67,19 @@ export default function MenuAdminPage({params}: { params: Promise<{ venueId: str
                 )}
 
                 <CategoryForm venueId={venueId} onCreated={invalidateCategories}/>
-                <TagManager venueId={venueId} onChange={() => refetchTags()}/>
+                <details className="group rounded-lg border border-hairline bg-canvas p-4 dark:border-white/10 dark:bg-surface-dark-elevated">
+                    <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-ink marker:hidden dark:text-white"><span className="min-w-0 flex-1">Dietary labels and allergens <span className="ml-1 text-xs font-normal text-muted">Manage the filters guests see</span></span><ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden /></summary>
+                    <div className="mt-4"><TagManager venueId={venueId} onChange={() => refetchTags()}/></div>
+                </details>
 
                 {categories.length === 0 &&
                     <p className="text-muted">No categories yet — add one above to get started.</p>}
 
                 <div className="space-y-6">
                     {categories.map((category) => (
-                        <div key={category.id} className="card">
+                        <div key={category.id} className="card !p-5">
                             <div className="flex items-center justify-between">
-                                <h2 className="text-lg">{category.name}</h2>
+                                <div><h2 className="text-lg">{category.name}</h2><p className="mt-0.5 text-xs text-muted">{category.items.length} menu item{category.items.length === 1 ? '' : 's'}</p></div>
                                 <div className="flex items-center gap-3">
                                     <button className="btn-secondary !min-h-[36px] !px-3 !py-1.5"
                                             onClick={() => setAddingItemTo(category.id)}>
@@ -119,6 +120,7 @@ export default function MenuAdminPage({params}: { params: Promise<{ venueId: str
                                                     <p className="truncate font-medium text-ink dark:text-white">
                                                         {item.name}{' '}
                                                         <span className="font-normal text-muted">{formatCents(item.priceCents, currency)}</span>
+                                                        {item.isChefRecommendation && <span className="ml-2 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary dark:text-[#aab1ff]">Chef’s pick</span>}
                                                     </p>
                                                     {item.description && <p className="line-clamp-1 text-sm text-muted">{item.description}</p>}
                                                     {item.modifierGroups.length > 0 && (
