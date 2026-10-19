@@ -29,6 +29,10 @@ model User {
 
   tableAssignments StaffTableAssignment[]
   placedOrders     Order[]                @relation("PlacedBy")
+  shifts           StaffShift[]            @relation("ShiftAssignee")
+  shiftSwapsFrom   ShiftSwapRequest[]      @relation("SwapRequester")
+  shiftSwapsTo     ShiftSwapRequest[]      @relation("SwapTarget")
+  staffNotifications StaffNotification[]
 }
 
 enum VenueRole {
@@ -110,6 +114,52 @@ model Venue {
   tableCartItems   TableCartItem[]
   staffAssignments StaffTableAssignment[]
   tableSessions    TableSession[]
+  staffShifts      StaffShift[]
+  staffNotifications StaffNotification[]
+}
+
+model StaffShift {
+  id        String   @id @default(uuid())
+  venueId   String   @db.Uuid
+  userId    String   @db.Uuid
+  startsAt  DateTime
+  endsAt    DateTime
+  note      String?
+  createdAt DateTime @default(now())
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  user User @relation("ShiftAssignee", fields: [userId], references: [id], onDelete: Cascade)
+  swaps ShiftSwapRequest[]
+  @@index([venueId, startsAt])
+  @@index([userId, startsAt])
+}
+
+model ShiftSwapRequest {
+  id          String   @id @default(uuid())
+  shiftId     String
+  requesterId String   @db.Uuid
+  targetId    String?  @db.Uuid
+  status      String   @default("PENDING")
+  createdAt   DateTime @default(now())
+  shift StaffShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  requester User @relation("SwapRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  target User? @relation("SwapTarget", fields: [targetId], references: [id], onDelete: Cascade)
+  @@index([shiftId, status])
+}
+
+model StaffNotification {
+  id        String   @id @default(uuid())
+  venueId   String   @db.Uuid
+  userId    String   @db.Uuid
+  kind      String
+  title     String
+  message   String
+  link      String?
+  createdAt DateTime @default(now())
+  readAt    DateTime?
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, venueId, createdAt])
+  @@index([userId, readAt])
 }
 
 // ---------- Menu ----------
@@ -159,6 +209,7 @@ model MenuItem {
   displayOrder      Int      @default(0)
   dineInOnly        Boolean  @default(false)
   takeawayOnly      Boolean  @default(false)
+  isChefRecommendation Boolean @default(false)
   stockCount        Int? // null = not tracked (unlimited); set = decremented on each order, auto-86's at 0
   lowStockThreshold Int? // null = defaults to 5 in the UI warning
   translations      Json?

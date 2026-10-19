@@ -4,12 +4,15 @@ import {ReactNode, useEffect, useState} from 'react';
 import {usePathname, useRouter} from 'next/navigation';
 import {supabase} from '@/lib/supabase';
 import {AdminNav} from "@/components/AdminNav";
+import {StaffNotificationCenter} from '@/components/StaffNotificationCenter';
 
 export default function AdminLayout({children}: { children: ReactNode }) {
     const pathname = usePathname();
     const router = useRouter();
     const [checked, setChecked] = useState(false);
     const isLoginPage = pathname === '/admin/login';
+    const venueMatch = pathname?.match(/^\/admin\/([^/]+)/);
+    const venueId = venueMatch && !['login', 'onboarding'].includes(venueMatch[1]) ? venueMatch[1] : null;
 
     useEffect(() => {
         // Magic-link redirects land here with #access_token=... in the URL.
@@ -42,8 +45,9 @@ export default function AdminLayout({children}: { children: ReactNode }) {
     }
 
     return (
-        <div className="admin-workspace dark min-h-screen bg-surface-soft text-body dark:bg-surface-dark dark:text-gray-100 lg:pl-64">
+        <div className="admin-workspace min-h-screen bg-surface-soft pb-20 text-body transition-colors dark:bg-surface-dark dark:text-gray-100 lg:pb-0 lg:pl-64">
             <AdminNav/>
+            {venueId && <StaffNotificationCenter venueId={venueId}/>}
             {children}
         </div>
     );

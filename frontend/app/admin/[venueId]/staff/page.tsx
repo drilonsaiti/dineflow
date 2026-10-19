@@ -1,6 +1,7 @@
 'use client';
 
 import {use, useState} from 'react';
+import Link from 'next/link';
 import {useInviteStaff, useRemoveStaff, useStaff} from '@/hooks/useStaff';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/Select';
 import {ConfirmDialog} from '@/components/ui/ConfirmDialog';
@@ -21,7 +22,6 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
     const [role, setRole] = useState('STAFF');
     const [error, setError] = useState<string | null>(null);
     const [pendingRemove, setPendingRemove] = useState<{ id: string; label: string } | null>(null);
-
     async function invite(e: React.FormEvent) {
         e.preventDefault();
         setError(null);
@@ -55,19 +55,22 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
                     <code>/staff-login</code>.
                 </p>
 
-                <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-                <form onSubmit={invite} className="card-soft flex h-fit flex-wrap items-end gap-3">
-                    <div className="flex-1 min-w-[180px]">
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(300px,.8fr)_minmax(0,1.2fr)]">
+                <form onSubmit={invite} className="card flex h-fit flex-col items-stretch gap-4">
+                    <div><h2 className="text-lg">Add a team member</h2><p className="mt-1 text-sm text-muted">Set their sign-in details and service role.</p></div>
+                    <div className="w-full">
                         <label className="block text-xs font-medium text-muted">Email</label>
                         <input type="email" required className="input mt-1" value={email}
                                onChange={(e) => setEmail(e.target.value)} placeholder="waiter@venue.com"/>
                     </div>
-                    <div>
+                    <div className="w-full">
                         <label className="block text-xs font-medium text-muted">PIN (4-6 digits)</label>
                         <input
                             inputMode="numeric"
                             required
+                            minLength={4}
                             maxLength={6}
+                            pattern="[0-9]{4,6}"
                             className="input mt-1 w-28 text-center tracking-widest"
                             value={pin}
                             onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
@@ -77,7 +80,7 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
                     <div>
                         <label className="block text-xs font-medium text-muted">Role</label>
                         <Select value={role} onValueChange={setRole}>
-                            <SelectTrigger className="mt-1 w-36">
+                            <SelectTrigger className="mt-1 w-full">
                                 <SelectValue/>
                             </SelectTrigger>
                             <SelectContent>
@@ -115,6 +118,11 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
                     ))}
                 </ul>
                 </div>
+
+                <Link href={`/admin/${venueId}/schedule`} className="group flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-hairline bg-surface-card p-5 transition hover:border-primary/40 hover:shadow-sm dark:border-white/10 dark:bg-surface-dark-elevated">
+                    <div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Team planning</p><h2 className="mt-1 text-lg font-semibold">Open staff schedule</h2><p className="mt-1 text-sm text-muted">Build the rota, review availability, and manage shift offers in the calendar.</p></div>
+                    <span className="rounded-xl bg-primary/10 px-4 py-2.5 text-sm font-semibold text-primary transition group-hover:bg-primary group-hover:text-white">Open calendar →</span>
+                </Link>
 
                 <ConfirmDialog
                     open={!!pendingRemove}

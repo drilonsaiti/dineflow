@@ -14,6 +14,7 @@ import {
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/Select';
 import {ConfirmDialog} from '@/components/ui/ConfirmDialog';
 import {useToast} from '@/components/ui/Toast';
+import {api} from '@/lib/api';
 
 export default function TablesAdminPage({params}: { params: Promise<{ venueId: string }> }) {
     const {venueId} = use(params);
@@ -33,6 +34,20 @@ export default function TablesAdminPage({params}: { params: Promise<{ venueId: s
     const [createError, setCreateError] = useState<string | null>(null);
     const [confirmDeactivate, setConfirmDeactivate] = useState<string | null>(null);
     const [confirmRegenerate, setConfirmRegenerate] = useState<string | null>(null);
+
+    async function download(path: string, filename: string) {
+        try {
+            const blob = await api.getBlob(path);
+            const url = URL.createObjectURL(blob);
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.download = filename;
+            anchor.click();
+            URL.revokeObjectURL(url);
+        } catch (error: any) {
+            showToast(error.message ?? 'Download failed', 'error');
+        }
+    }
 
     async function createTable(e: React.FormEvent) {
         e.preventDefault();
@@ -55,18 +70,16 @@ export default function TablesAdminPage({params}: { params: Promise<{ venueId: s
         showToast('Area created', 'success');
     }
 
-    const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
     if (isLoading) return <div className="p-8 text-muted-soft">Loading tables…</div>;
 
     return (
-        <div className="mx-auto max-w-4xl p-6 space-y-8">
-            <div className="flex items-center justify-between">
-                <h1 className="text-2xl">Tables & QR codes</h1>
-                <div className="flex gap-3">
-                    <a href={`${API_URL}/venues/${venueId}/tables/qr-bulk.zip`} className="btn-secondary">
+        <div className="mx-auto max-w-7xl space-y-7 p-4 sm:p-6 lg:p-8">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+                <div><p className="text-sm font-medium text-muted">Floor setup</p><h1 className="mt-1 text-3xl">Tables & QR codes</h1><p className="mt-1 text-sm text-muted">Create table links, organize your floor, and print guest-ready QR codes.</p></div>
+                <div className="flex flex-wrap gap-2">
+                    <button onClick={() => download(`/venues/${venueId}/tables/qr-bulk.zip`, 'qr-codes.zip')} className="btn-secondary">
                         Download all (.zip)
-                    </a>
+                    </button>
                     <Link href={`/admin/${venueId}/tables/print`} className="btn-primary">
                         Printable sheet
                     </Link>
@@ -74,7 +87,7 @@ export default function TablesAdminPage({params}: { params: Promise<{ venueId: s
             </div>
 
             <form onSubmit={createArea}
-                  className="flex items-end gap-3 rounded-xl border border-dashed border-hairline p-4 dark:border-gray-700">
+                  className="card flex flex-wrap items-end gap-3">
                 <div className="flex-1">
                     <label className="block text-xs font-medium text-muted">New area (optional grouping)</label>
                     <input
@@ -90,7 +103,7 @@ export default function TablesAdminPage({params}: { params: Promise<{ venueId: s
             </form>
 
             <form onSubmit={createTable}
-                  className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed border-hairline p-4 dark:border-gray-700">
+                  className="card flex flex-wrap items-end gap-3">
                 <div className="flex-1 min-w-[160px]">
                     <label className="block text-xs font-medium text-muted">Table label</label>
                     <input
@@ -120,27 +133,27 @@ export default function TablesAdminPage({params}: { params: Promise<{ venueId: s
                 {createError && <p className="w-full text-sm text-error">{createError}</p>}
             </form>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {tables.map((table) => (
                     <div
                         key={table.id}
-                        className={`rounded-xl border p-4 dark:border-gray-800 dark:bg-surface-dark-elevated ${
+                        className={`rounded-2xl border p-5 shadow-sm transition-shadow hover:shadow-md dark:border-white/[0.09] dark:bg-surface-dark-elevated ${
                             table.isActive ? 'border-hairline bg-canvas' : 'border-hairline bg-surface-card opacity-60'
                         }`}
                     >
-                        <div className="flex items-start justify-between">
+                        <div className="flex items-start justify-between gap-3">
                             <div>
                                 <p className="font-medium text-ink dark:text-white">{table.label}</p>
                                 {table.area && <p className="text-xs text-muted">{table.area.name}</p>}
                                 {!table.isActive && <p className="text-xs text-error">Inactive</p>}
                             </div>
-                            <img src={table.qrDataUrl} alt={`QR for ${table.label}`} className="h-20 w-20"/>
+                            <img src={table.qrDataUrl} alt={`QR for ${table.label}`} className="h-24 w-24 rounded-lg bg-white p-1.5 shadow-sm"/>
                         </div>
                         <div className="mt-3 flex flex-wrap gap-3 text-xs">
-                            <a href={`${API_URL}/venues/${venueId}/tables/${table.id}/qr.png`}
-                               className="font-medium text-ink hover:underline dark:text-white">PNG</a>
-                            <a href={`${API_URL}/venues/${venueId}/tables/${table.id}/qr.svg`}
-                               className="font-medium text-ink hover:underline dark:text-white">SVG</a>
+                            <button onClick={() => download(`/venues/${venueId}/tables/${table.id}/qr.png`, `${table.label}.png`)}
+                               className="font-medium text-ink hover:underline dark:text-white">PNG</button>
+                            <button onClick={() => download(`/venues/${venueId}/tables/${table.id}/qr.svg`, `${table.label}.svg`)}
+                               className="font-medium text-ink hover:underline dark:text-white">SVG</button>
                             <button className="font-medium text-ink hover:underline dark:text-white"
                                     onClick={() => setConfirmRegenerate(table.id)}>Regenerate
                             </button>

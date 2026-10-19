@@ -35,6 +35,10 @@ export function useAnalytics(venueId: string) {
                 queryKey: ['analytics', 'turnover', venueId],
                 queryFn: () => api.get<any>(`/venues/${venueId}/analytics/table-turnover`)
             },
+            {
+                queryKey: ['analytics', 'staff-performance', venueId],
+                queryFn: () => api.get<any[]>(`/venues/${venueId}/analytics/staff-performance`)
+            },
 
 
         ],
@@ -50,6 +54,7 @@ export function useAnalytics(venueId: string) {
         busiestTables: busiestTables.data ?? [],
         busiestHours: busiestHours.data ?? [],
         feedback: feedback.data,
-        turnover: results[6].data
+        turnover: results[6].data,
+        staffPerformance: results[7].data ?? [],
     };
 }

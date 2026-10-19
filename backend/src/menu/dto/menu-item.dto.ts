@@ -97,6 +97,10 @@ export class CreateMenuItemDto {
     takeawayOnly?: boolean;
 
     @IsOptional()
+    @IsBoolean()
+    isChefRecommendation?: boolean;
+
+    @IsOptional()
     @IsArray()
     @IsString({each: true})
     tagIds?: string[];

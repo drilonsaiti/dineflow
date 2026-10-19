@@ -131,7 +131,9 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
         <RequireOwnerOrManager venueId={venueId}>
             <div className="mx-auto max-w-6xl space-y-7 p-4 sm:p-6 lg:p-8">
                 <header><p className="text-sm font-medium text-muted">Workspace</p><h1 className="mt-1 text-3xl">Settings</h1><p className="mt-1 text-sm text-muted">Make your ordering experience feel like your venue.</p></header>
-                <form onSubmit={save} className="space-y-6">
+                <form onSubmit={save} className="space-y-5">
+                <section className="card space-y-5">
+                <div><h2 className="text-lg">Brand and regional settings</h2><p className="mt-1 text-sm text-muted">Make the guest menu fit your venue and language.</p></div>
                 <div className="flex flex-wrap gap-4">
                     <div>
                         <label className="block text-sm font-medium text-ink dark:text-white">Brand color</label>
@@ -152,7 +154,7 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                     </div>
                 </div>
 
-                <div className="rounded-lg border border-hairline bg-canvas p-5 dark:border-white/10 dark:bg-surface-dark-elevated">
+                <div className="rounded-xl border border-hairline bg-surface-soft p-5 dark:border-white/[0.08] dark:bg-white/[0.025]">
                     <label className="block text-sm font-medium text-ink dark:text-white">Menu languages</label>
                     <p className="mt-1 text-xs text-muted">
                         English (your default menu text) is always shown. Pick any additional languages you've
@@ -180,6 +182,11 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                         })}
                     </div>
                 </div>
+
+                </section>
+
+                <section className="card space-y-5">
+                    <div><h2 className="text-lg">Taxes and location</h2><p className="mt-1 text-sm text-muted">Control displayed prices and venue location signals.</p></div>
 
                 <div className="flex flex-wrap items-end gap-4">
                     <div className="w-24">
@@ -218,9 +225,10 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                         Used only as a soft signal flagging orders placed far from the venue — never blocks an order.
                     </p>
                 </div>
+                </section>
 
-                <section className="space-y-5 rounded-lg border border-hairline bg-canvas p-5 dark:border-white/10 dark:bg-surface-dark-elevated">
-                    <h2 className="text-lg">Notification settings</h2>
+                <section className="card space-y-5">
+                    <div><h2 className="text-lg">Service and notifications</h2><p className="mt-1 text-sm text-muted">Keep staff informed and configure kitchen ticket printing.</p></div>
                     <div>
                         <label className="block text-sm font-medium text-ink dark:text-white">Staff alert webhook
                             URL</label>
@@ -270,17 +278,17 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                         </div>
                     </div>
 
-                    <button type="submit" disabled={updateMutation.isPending} className="btn-primary">
+                    <button type="submit" disabled={updateMutation.isPending} className="btn-primary w-full sm:w-auto">
                         {updateMutation.isPending ? 'Saving…' : 'Save'}
                     </button>
                 </section>
                 </form>
 
-                <div className="border-t border-hairline pt-6 dark:border-gray-800">
-                    <h2 className="text-lg">Plan & billing</h2>
+                <div className="card flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div><p className="text-xs font-bold uppercase tracking-wider text-primary">Subscription</p><h2 className="mt-1 text-lg">Plan & billing</h2>
                     <p className="mt-1 text-sm text-muted">Free plan includes up to 10 tables and 30 days of analytics
-                        history.</p>
-                    <div className="mt-3 flex gap-3">
+                        history.</p></div>
+                    <div className="flex flex-wrap gap-3">
                         <button onClick={() => upgrade('PRO')} disabled={checkoutMutation.isPending}
                                 className="btn-primary">
                             Upgrade to Pro

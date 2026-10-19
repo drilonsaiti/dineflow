@@ -78,4 +78,9 @@ export class AnalyticsController {
     getTableTurnover(@CurrentVenue() scope: { venueId: string }, @Query('since') since?: string) {
         return this.analyticsService.getAverageTableTurnover(scope.venueId, this.parseSince(since));
     }
+
+    @Get('staff-performance')
+    getStaffPerformance(@CurrentVenue() scope: { venueId: string }, @Query('since') since?: string) {
+        return this.analyticsService.getStaffPerformance(scope.venueId, this.parseSince(since));
+    }
 }

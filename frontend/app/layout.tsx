@@ -6,9 +6,15 @@ import {PWARegister} from '@/components/PWARegister';
 import {QueryProvider} from "@/components/QueryProvider";
 
 export const metadata = {
-    title: 'Dineflow - QR Ordering',
-    description: 'Multi-tenant QR table ordering',
+    title: 'DineFlow — Restaurant ordering, in a better flow',
+    description: 'Connect QR menus, table orders, and restaurant teams in one ordering workspace.',
     manifest: '/manifest.json',
+    icons: {icon: '/dineflow-icon.svg'},
+    openGraph: {
+        title: 'DineFlow — Restaurant ordering, in a better flow',
+        description: 'Connect QR menus, table orders, and restaurant teams in one ordering workspace.',
+        type: 'website',
+    },
 };
 
 const themeInitScript = `
@@ -41,7 +47,6 @@ export default function RootLayout({
             />
             <PWARegister/>
 
-            <link rel="apple-touch-icon" href="/icon-192.png"/>
             <meta name="theme-color" content="#111111"/>
         </head>
 

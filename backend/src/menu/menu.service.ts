@@ -120,6 +120,7 @@ export class MenuService {
                     displayOrder: dto.displayOrder ?? 0,
                     dineInOnly: dto.dineInOnly ?? false,
                     takeawayOnly: dto.takeawayOnly ?? false,
+                    isChefRecommendation: dto.isChefRecommendation ?? false,
                     tags: dto.tagIds ? {create: dto.tagIds.map((tagId) => ({tagId}))} : undefined,
                     stockCount: dto.stockCount,
                     lowStockThreshold: dto.lowStockThreshold,
@@ -153,6 +154,7 @@ export class MenuService {
                     displayOrder: dto.displayOrder,
                     dineInOnly: dto.dineInOnly,
                     takeawayOnly: dto.takeawayOnly,
+                    isChefRecommendation: dto.isChefRecommendation,
                     stockCount: dto.stockCount,
                     lowStockThreshold: dto.lowStockThreshold,
                     translations: dto.translations,
@@ -285,12 +287,20 @@ export class MenuService {
         if (!venue) throw new NotFoundException('Venue not found');
 
         const result = await this.prisma.withVenueScope(venue.id, async (tx) => {
+            const startOfDay = new Date();
+            startOfDay.setHours(0, 0, 0, 0);
             const categories = await tx.menuCategory.findMany({
                 where: { venueId: venue.id },
                 orderBy: { displayOrder: 'asc' },
                 include: { items: { orderBy: { displayOrder: 'asc' }, include: ITEM_INCLUDE } },
             });
-            return { venue, categories };
+            const [orderCounts, totalOrdersToday] = await Promise.all([tx.orderItem.groupBy({
+                by: ['menuItemId'],
+                where: {order: {venueId: venue.id, createdAt: {gte: startOfDay}, status: {not: 'CANCELLED'}}},
+                _sum: {quantity: true},
+            }), tx.order.count({where: {venueId: venue.id, createdAt: {gte: startOfDay}, status: {not: 'CANCELLED'}}})]);
+            const orderCountByItem = new Map(orderCounts.map((row) => [row.menuItemId, row._sum.quantity ?? 0]));
+            return {venue, categories, orderCountByItem, totalOrdersToday};
         });
 
         for (const category of result.categories) {
@@ -298,11 +308,14 @@ export class MenuService {
             for (const item of category.items as any[]) {
                 this.applyTranslation(item, lang);
                 item.isAvailable = item.isAvailable && this.isWithinSchedule(item.availableFrom, item.availableTo);
+                item.isRecommended = item.isChefRecommendation;
+                item.orderCountToday = result.orderCountByItem.get(item.id) ?? 0;
             }
         }
 
-        await this.cache.set(cacheKey, result, 15_000);
-        return result;
+        const publicResult = {venue: result.venue, categories: result.categories, totalOrdersToday: result.totalOrdersToday};
+        await this.cache.set(cacheKey, publicResult, 15_000);
+        return publicResult;
     }
 
 

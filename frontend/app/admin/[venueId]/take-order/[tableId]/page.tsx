@@ -44,6 +44,7 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
     const [customerName, setCustomerName] = useState('');
     const [modifierItem, setModifierItem] = useState<any | null>(null);
     const [noteLineIndex, setNoteLineIndex] = useState<number | null>(null);
+    const [search, setSearch] = useState('');
 
     function addLine(item: any, modifierOptionIds: string[], modifierNames: string[]) {
         const key = lineKey(item.id, modifierOptionIds);
@@ -118,8 +119,8 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
     if (!menu) return <div className="p-8 text-muted-soft">Loading menu…</div>;
 
     return (
-        <div className={`mx-auto max-w-2xl p-6 ${lines.length > 0 ? 'pb-64' : ''}`}>
-            <h1 className="text-2xl">Take order — {table?.label ?? 'Table'}</h1>
+        <div className={`mx-auto max-w-5xl p-4 sm:p-6 lg:p-8 ${lines.length > 0 ? 'pb-64' : ''}`}>
+            <header className="mb-6"><p className="text-sm font-medium text-muted">Quick service</p><h1 className="mt-1 text-3xl">Take order</h1><p className="mt-1 text-sm text-muted">{table?.label ?? 'Table'} · Add items and send them straight to the kitchen.</p></header>
 
             <input
                 className="input mt-3"
@@ -128,16 +129,24 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
                 onChange={(e) => setCustomerName(e.target.value)}
             />
 
+            <label className="mt-3 block text-sm font-medium text-muted" htmlFor="menu-search">Find a menu item</label>
+            <input id="menu-search" className="input mt-1" placeholder="Search dishes or drinks…" value={search} onChange={(e) => setSearch(e.target.value)} />
+
             <div className="mt-6 space-y-6">
-                {menu.categories.map((category: any) => (
-                    <section key={category.id}>
-                        <h2 className="text-sm font-semibold text-muted">{category.name}</h2>
-                        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                            {category.items.filter((i: any) => i.isAvailable).map((item: any) => (
+                {menu.categories.map((category: any) => {
+                    const visibleItems = category.items.filter((i: any) => i.isAvailable && i.name.toLowerCase().includes(search.trim().toLowerCase()));
+                    if (!visibleItems.length) return null;
+                    return (
+                    <section key={category.id} className="card !p-4 sm:!p-5">
+                        <h2 className="text-base">{category.name}</h2>
+                        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                            {visibleItems.map((item: any) => {
+                                const itemCount = lines.filter(line => line.menuItemId === item.id).reduce((sum, line) => sum + line.quantity, 0);
+                                return (
                                 <button
                                     key={item.id}
                                     onClick={() => addItem(item)}
-                                    className="min-h-[44px] rounded-lg border border-hairline p-3 text-left text-sm transition-colors hover:border-ink active:scale-[0.98] dark:border-gray-700 dark:hover:border-white"
+                                    className="min-h-[68px] rounded-xl border border-hairline bg-surface-soft p-3 text-left text-sm transition-all hover:border-primary hover:bg-white hover:shadow-sm active:scale-[0.98] dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-[#c5ef7c]/50 dark:hover:bg-white/[0.06]"
                                 >
                                     <p className="font-medium text-ink dark:text-white">
                                         {item.name}
@@ -146,16 +155,19 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
                                         )}
                                     </p>
                                     <p className="text-muted">{formatCents(item.priceCents, currency)}</p>
+                                    {itemCount > 0 && <span className="mt-1 inline-flex rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-white">{itemCount} in order</span>}
                                 </button>
-                            ))}
+                                );
+                            })}
                         </div>
                     </section>
-                ))}
+                    );
+                })}
             </div>
 
             {lines.length > 0 && (
-                <div className="fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas p-4 shadow-[0_-2px_10px_rgba(0,0,0,0.15)] dark:border-gray-700 dark:bg-surface-dark">
-                    <div className="mx-auto max-w-2xl">
+                <div className="fixed inset-x-0 bottom-0 border-t border-hairline bg-canvas/95 p-4 shadow-[0_-10px_34px_rgba(0,0,0,0.12)] backdrop-blur dark:border-white/10 dark:bg-surface-dark/95">
+                    <div className="mx-auto max-w-5xl">
                         <div className="max-h-40 space-y-1 overflow-y-auto">
                             {lines.map((line, i) => (
                                 <div key={i} className="py-0.5">

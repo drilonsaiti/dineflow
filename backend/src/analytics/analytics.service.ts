@@ -321,4 +321,18 @@ export class AnalyticsService {
             return { avgMinutes: Math.round(avg), sampleSize: durations.length };
         });
     }
+
+    async getStaffPerformance(venueId: string, since?: Date) {
+        const from = await this.clampSince(venueId, since);
+        return this.prisma.withVenueScope(venueId, async (tx) => {
+            const members = await tx.venueMembership.findMany({where: {venueId}, include: {user: {select: {id: true, fullName: true, email: true}}}});
+            return Promise.all(members.map(async ({user}) => {
+                const [orders, statusChanges] = await Promise.all([
+                    tx.order.aggregate({where: {venueId, placedByUserId: user.id, createdAt: {gte: from}, status: {not: 'CANCELLED'}}, _count: true, _sum: {totalCents: true}}),
+                    tx.orderStatusEvent.count({where: {changedByUserId: user.id, changedAt: {gte: from}}}),
+                ]);
+                return {userId: user.id, name: user.fullName ?? user.email, ordersTaken: orders._count, salesCents: orders._sum.totalCents ?? 0, orderUpdates: statusChanges};
+            }));
+        });
+    }
 }

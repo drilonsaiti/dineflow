@@ -51,15 +51,15 @@ export function OrderCard({
 
     return (
         <div
-            className={`rounded-lg border p-3 ${
+            className={`rounded-xl border p-4 shadow-sm transition-shadow hover:shadow-md ${
                 isLate
-                    ? 'border-error bg-error/5 dark:bg-error/10'
-                    : 'border-hairline bg-canvas dark:border-gray-700 dark:bg-surface-dark-elevated'
+                    ? 'border-error/40 bg-error/[0.06] dark:border-error/40 dark:bg-error/[0.09]'
+                    : 'border-hairline bg-canvas dark:border-white/[0.09] dark:bg-[#20231d]'
             }`}
         >
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    <span className="text-lg font-bold text-ink dark:text-white">
+                    <span className="text-lg font-bold tracking-tight text-ink dark:text-white">
                         #{order.dailyNumber}
                     </span>
 
@@ -85,7 +85,7 @@ export function OrderCard({
 
                     <button
                         onClick={onCancel}
-                        className="text-muted-soft hover:text-error"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-soft transition hover:bg-error/10 hover:text-error"
                         aria-label="Cancel order"
                     >
                         <X className="h-4 w-4" aria-hidden />
@@ -93,20 +93,20 @@ export function OrderCard({
                 </div>
             </div>
 
-            <p className="text-sm text-body dark:text-gray-300">
+            <p className="mt-1 text-sm font-semibold text-body dark:text-gray-200">
                 {order.table.label}
                 {order.customerName ? ` · ${order.customerName}` : ''}
             </p>
 
             {order.statusEvents?.[0]?.changedBy && (
-                <p className="text-xs text-muted-soft">
+                <p className="mt-1 text-[11px] text-muted-soft">
                     last updated by{' '}
                     {order.statusEvents[0].changedBy.fullName ??
                         order.statusEvents[0].changedBy.email}
                 </p>
             )}
 
-            <div className="mt-2 space-y-3">
+            <div className="mt-3 space-y-3 border-t border-hairline-soft pt-3 dark:border-white/[0.07]">
                 {courseNumbers.map((course) => {
                     // Single-course orders don't need pacing controls.
                     const isFired =
@@ -130,7 +130,7 @@ export function OrderCard({
                                 </p>
                             )}
 
-                            <ul className="space-y-1 text-sm">
+                            <ul className="space-y-1.5 text-sm leading-5">
                                 {courseItems.map((item) => (
                                     <li key={item.id}>
                                         <span className="font-medium text-ink dark:text-white">

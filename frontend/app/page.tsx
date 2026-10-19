@@ -1,235 +1,95 @@
+import type {Metadata} from 'next';
 import Link from 'next/link';
-import {ThemeToggle} from '@/components/ThemeToggle';
+import {
+    ArrowRight, ArrowUpRight, Check, ChefHat, ClipboardList, Code2,
+    CookingPot, Layers3, QrCode, Radio, ShieldCheck, Smartphone, Utensils,
+} from 'lucide-react';
+import {MarketingNav} from '@/components/marketing/MarketingNav';
+import {OrderLifecycleDemo} from '@/components/marketing/OrderLifecycleDemo';
+
+export const metadata: Metadata = {
+    title: 'DineFlow — Restaurant ordering, in a better flow',
+    description: 'A restaurant ordering platform connecting QR menus, table orders, and staff workflows in one place.',
+    openGraph: {
+        title: 'DineFlow — Restaurant ordering, in a better flow',
+        description: 'Connect QR menus, table orders, and your team in one restaurant ordering platform.',
+        type: 'website',
+    },
+};
+
+const githubUrl = 'https://github.com/drilonsaiti/dineflow';
 
 export default function HomePage() {
-    return (
-        <div className="min-h-screen bg-canvas font-sans text-body dark:bg-surface-dark dark:text-gray-100">
-            <style>{`
-                @keyframes stamp {
-                    0%, 8%   { opacity: 0.3; transform: scale(0.94); }
-                    12%, 28% { opacity: 1; transform: scale(1); }
-                    32%, 100% { opacity: 0.3; transform: scale(0.94); }
-                }
-                .stamp-received { animation: stamp 3.6s infinite; animation-delay: 0s; }
-                .stamp-preparing { animation: stamp 3.6s infinite; animation-delay: 1.2s; }
-                .stamp-ready { animation: stamp 3.6s infinite; animation-delay: 2.4s; }
-                @media (prefers-reduced-motion: reduce) {
-                    .stamp-received, .stamp-preparing, .stamp-ready {
-                        animation: none; opacity: 1; transform: none;
-                    }
-                }
-            `}</style>
+    return <main className="min-h-screen overflow-hidden bg-[#f7f6f2] font-sans text-[#191b19] dark:bg-[#121411] dark:text-[#f4f5ef]">
+        <MarketingNav/>
 
-            {/* Nav */}
-            <nav
-                className="sticky top-0 z-10 border-b border-hairline bg-canvas dark:border-gray-800 dark:bg-surface-dark">
-                <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-                    <span className="font-display text-lg font-semibold tracking-tight text-ink dark:text-white">
-                        DineFlow
-                    </span>
-                    <div className="hidden items-center gap-8 text-sm font-medium text-muted sm:flex">
-                        <a href="#how" className="hover:text-ink dark:hover:text-white">How it works</a>
-                        <a href="#features" className="hover:text-ink dark:hover:text-white">Features</a>
-                        <a href="#pricing" className="hover:text-ink dark:hover:text-white">Pricing</a>
+        <section id="product" className="relative isolate border-b border-[#e5e4de] dark:border-white/[0.08]">
+            <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 pb-16 pt-16 sm:px-8 sm:pb-24 sm:pt-20 lg:grid-cols-[0.92fr_1.08fr] lg:gap-14 lg:pb-28 lg:pt-24">
+                <div className="relative z-10">
+                    <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.17em] text-[#657a3c] dark:text-[#c5ef7c]"><span className="h-px w-6 bg-current"/>Restaurant ordering, in a better flow</p>
+                    <h1 className="mt-5 max-w-[680px] text-[clamp(2.8rem,6.5vw,5.8rem)] font-semibold leading-[0.98] tracking-[-0.075em] text-[#191b19] dark:text-white">Every table.<br/>Every order.<br/><span className="text-[#6c843f] dark:text-[#c5ef7c]">One clear flow.</span></h1>
+                    <p className="mt-6 max-w-[510px] text-base leading-7 text-[#62655e] dark:text-gray-400 sm:text-lg sm:leading-8">DineFlow connects QR menus, table orders, and staff workflows, helping restaurants keep service moving from the first scan to the final plate.</p>
+                    <div className="mt-8 flex flex-wrap items-center gap-3">
+                        <a href="#workflow" className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[#191b19] px-5 text-sm font-semibold text-white transition hover:bg-[#343832] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6c843f] dark:bg-[#c5ef7c] dark:text-[#191b19] dark:hover:bg-[#d4f69a]">Explore the product <ArrowRight className="h-4 w-4"/></a>
+                        <Link href={githubUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center gap-2 rounded-lg border border-[#d9d9d1] bg-white/60 px-4 text-sm font-semibold text-[#30322d] transition hover:border-[#aaad9f] hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6c843f] dark:border-white/15 dark:bg-white/[0.03] dark:text-gray-200 dark:hover:bg-white/[0.07]">View on GitHub <ArrowUpRight className="h-4 w-4"/><span className="sr-only">(opens in a new tab)</span></Link>
                     </div>
-                    <div className="flex items-center gap-3">
-                        <ThemeToggle/>
-                        <Link href="/admin/login"
-                              className="hidden text-sm font-medium text-muted hover:text-ink dark:hover:text-white sm:block">
-                            Sign in
-                        </Link>
-                        <Link href="/admin/login" className="btn-primary">
-                            Create your venue — free
-                        </Link>
-                    </div>
-                </div>
-            </nav>
-
-            {/* Hero */}
-            <section className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-16 sm:py-section lg:grid-cols-12">
-                <div className="lg:col-span-7">
-                    <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted">
-                        No app. No login. No hardware.
-                    </p>
-                    <h1 className="mt-4 text-4xl leading-[1.05] sm:text-5xl">
-                        Every table, a menu.<br/>Every order, live.
-                    </h1>
-                    <p className="mt-5 max-w-md text-body dark:text-gray-300">
-                        Print a QR code for each table. Customers order from their phone in one tap.
-                        Your kitchen sees it the second it lands — no runner, no notepad, no missed order.
-                    </p>
-                    <div className="mt-8 flex flex-wrap gap-4">
-                        <Link href="/admin/login" className="btn-primary">
-                            Create your venue — free
-                        </Link>
-                        <Link href="#how" className="btn-secondary">
-                            See how it works
-                        </Link>
-                    </div>
+                    <div className="mt-9 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#73756f] dark:text-gray-400"><span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-[#6c843f] dark:text-[#c5ef7c]"/>No guest app required</span><span className="inline-flex items-center gap-1.5"><Check className="h-3.5 w-3.5 text-[#6c843f] dark:text-[#c5ef7c]"/>Built around restaurant teams</span></div>
                 </div>
 
-                {/* Signature: live order ticket, styled as a hero-app-mockup-card */}
-                <div className="flex justify-center lg:col-span-5 lg:justify-end">
-                    <div
-                        className="w-72 rounded-xl border border-hairline bg-canvas p-6 shadow-elevated dark:border-gray-800 dark:bg-surface-dark-elevated">
-                        <p className="font-mono text-xs tracking-wide text-muted-soft">
-                            TABLE 04 · ORDER #0032
-                        </p>
-                        <div className="my-3 border-t border-dashed border-hairline dark:border-gray-700"/>
-                        <ul className="space-y-1.5 font-mono text-sm text-ink dark:text-gray-100">
-                            <li className="flex justify-between"><span>1× Margherita</span><span>9.50</span></li>
-                            <li className="flex justify-between"><span>1× Iced Latte</span><span>4.00</span></li>
-                        </ul>
-                        <div className="my-3 border-t border-dashed border-hairline dark:border-gray-700"/>
-                        <div className="flex justify-between font-mono text-sm font-medium text-ink dark:text-gray-100">
-                            <span>TOTAL</span><span>13.50</span>
+                <div className="relative mx-auto w-full max-w-[650px] lg:ml-auto">
+                    <div className="rounded-2xl border border-[#deded6] bg-white p-3 shadow-[0_30px_80px_-48px_rgba(22,25,19,.42)] dark:border-white/10 dark:bg-[#1b1e19] sm:p-4">
+                        <div className="flex items-center justify-between border-b border-[#eeeee8] px-1 pb-3 dark:border-white/[0.08]">
+                            <div className="flex items-center gap-2.5"><div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#eef2e7] text-[#60743b] dark:bg-[#c5ef7c]/10 dark:text-[#c5ef7c]"><Utensils className="h-4 w-4"/></div><div><p className="text-xs font-bold">Juniper Kitchen</p><p className="mt-0.5 text-[10px] text-[#85877f] dark:text-gray-500">Service workspace · Interface preview</p></div></div>
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eff4e7] px-2.5 py-1 text-[10px] font-semibold text-[#526c2e] dark:bg-[#c5ef7c]/10 dark:text-[#c5ef7c]"><span className="h-1.5 w-1.5 rounded-full bg-[#82a44c]"/>Service view</span>
                         </div>
-                        <div className="mt-5 flex gap-2">
-                            <span
-                                className="stamp-received rounded-sm border border-muted-soft px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
-                                Received
-                            </span>
-                            <span
-                                className="stamp-preparing rounded-sm border border-warning px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-warning">
-                                Preparing
-                            </span>
-                            <span
-                                className="stamp-ready rounded-sm border border-success px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-success">
-                                Ready
-                            </span>
+                        <div className="grid grid-cols-3 gap-2 py-3 sm:gap-3">
+                            {[{icon: ClipboardList, label: 'Open orders', value: 'Orders'}, {icon: Utensils, label: 'Floor view', value: 'Tables'}, {icon: ChefHat, label: 'Team tools', value: 'Menu'}].map(({icon: Icon,label,value}) => <div key={label} className="rounded-xl bg-[#f7f7f3] p-3 dark:bg-white/[0.035] sm:p-3.5"><div className="flex items-center justify-between"><span className="text-xs font-semibold">{value}</span><Icon className="h-4 w-4 text-[#778857] dark:text-[#c5ef7c]"/></div><p className="mt-3 text-[10px] text-[#82847d] dark:text-gray-500">{label}</p></div>)}
                         </div>
+                        <div className="overflow-hidden rounded-xl border border-[#e8e8e1] dark:border-white/[0.08]">
+                            <div className="flex items-center justify-between px-3.5 py-3"><div className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#83a54c]"/><p className="text-xs font-bold">Order queue</p></div><span className="text-[10px] text-[#85877f] dark:text-gray-500">Staff view</span></div>
+                            <div className="grid grid-cols-[1fr_1.4fr_auto] gap-2 border-y border-[#efefe9] bg-[#fafaf8] px-3.5 py-2 text-[9px] font-semibold uppercase tracking-wider text-[#82847d] dark:border-white/[0.07] dark:bg-white/[0.025] dark:text-gray-500"><span>Table</span><span>Order</span><span>Status</span></div>
+                            {[{table:'04',items:'Margherita · Iced latte',status:'Received',tone:'bg-[#eef2e7] text-[#536b34] dark:bg-[#c5ef7c]/10 dark:text-[#c5ef7c]'}, {table:'08',items:'Mushroom toast · Flat white',status:'Preparing',tone:'bg-[#f7f0df] text-[#8b6a26] dark:bg-[#d5ad52]/10 dark:text-[#e8c979]'}, {table:'11',items:'Caesar salad · Lemonade',status:'Ready',tone:'bg-[#eaf1ed] text-[#426b52] dark:bg-[#7bc49b]/10 dark:text-[#9ee3b8]'}].map((order) => <div key={order.table} className="grid grid-cols-[1fr_1.4fr_auto] items-center gap-2 border-b border-[#f0f0eb] px-3.5 py-3 last:border-0 dark:border-white/[0.05]"><span className="text-xs font-semibold">Table {order.table}</span><span className="truncate text-[10px] text-[#6e706a] dark:text-gray-400 sm:text-[11px]">{order.items}</span><span className={`rounded-md px-2 py-1 text-[9px] font-semibold ${order.tone}`}>{order.status}</span></div>)}
+                        </div>
+                        <div className="mt-3 grid grid-cols-[1fr_auto] items-center gap-3 rounded-xl bg-[#191b19] p-3.5 text-white"><div className="flex min-w-0 items-center gap-3"><div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 text-[#c5ef7c]"><QrCode className="h-4 w-4"/></div><div className="min-w-0"><p className="truncate text-[11px] font-semibold">And on the guest’s phone…</p><p className="mt-1 truncate text-[10px] text-gray-400">A menu made for a quick scan</p></div></div><div className="flex h-[54px] w-10 items-center justify-center rounded-lg border border-white/10 bg-white/[0.05]"><Smartphone className="h-5 w-5 text-gray-300"/></div></div>
                     </div>
+                    <p className="mt-2 text-right text-[10px] text-[#85877f] dark:text-gray-500">Illustrative product interface</p>
                 </div>
-            </section>
+            </div>
+        </section>
 
-            {/* How it works */}
-            <section id="how" className="border-t border-hairline px-6 py-section dark:border-gray-800">
-                <div className="mx-auto max-w-6xl">
-                    <h2 className="text-2xl">How it works</h2>
-                    <div className="mt-10 grid gap-6 sm:grid-cols-3">
-                        {[
-                            {
-                                n: '01',
-                                t: 'Scan',
-                                d: 'The customer scans the code taped to their table. No download, no account.'
-                            },
-                            {
-                                n: '02',
-                                t: 'Order',
-                                d: 'They browse the menu and send the order straight to your kitchen.'
-                            },
-                            {
-                                n: '03',
-                                t: 'Track',
-                                d: 'They watch it move from received to ready, right on their phone.'
-                            },
-                        ].map((s) => (
-                            <div key={s.n} className="card-soft">
-                                <span className="font-mono text-sm text-muted">{s.n}</span>
-                                <h3 className="mt-3 text-lg">{s.t}</h3>
-                                <p className="mt-2 text-sm text-muted">{s.d}</p>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
+        <section aria-label="Product principles" className="border-b border-[#e5e4de] bg-white/50 dark:border-white/[0.08] dark:bg-white/[0.015]">
+            <div className="mx-auto grid max-w-7xl gap-5 px-5 py-7 sm:grid-cols-3 sm:px-8 sm:py-8">
+                {[{icon:Layers3,title:'Venue-aware by design',text:'Workspace data is organized around each restaurant.'},{icon:Radio,title:'Live order updates',text:'Order creation and status changes can reach staff in real time.'},{icon:Code2,title:'API-driven architecture',text:'A Next.js client and NestJS API keep the application layers clear.'}].map(({icon:Icon,title,text}) => <div key={title} className="flex items-start gap-3.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eff2e9] text-[#627747] dark:bg-[#c5ef7c]/10 dark:text-[#c5ef7c]"><Icon className="h-4 w-4"/></span><div><h2 className="text-xs font-bold tracking-tight">{title}</h2><p className="mt-1 max-w-xs text-[11px] leading-5 text-[#73756f] dark:text-gray-400">{text}</p></div></div>)}
+            </div>
+        </section>
 
-            {/* Features */}
-            <section id="features" className="border-t border-hairline px-6 py-section dark:border-gray-800">
-                <div className="mx-auto max-w-6xl">
-                    <h2 className="text-2xl">Built for a live kitchen</h2>
-                    <div className="mt-10 grid gap-6 sm:grid-cols-2">
-                        {[
-                            {
-                                t: 'Instant QR codes',
-                                d: 'Generate and download a code per table in seconds. Print it, tape it, done.'
-                            },
-                            {
-                                t: 'Live kitchen line',
-                                d: 'Orders land on your staff dashboard the moment they\u2019re placed, table by table.'
-                            },
-                            {
-                                t: 'No app, no login',
-                                d: 'Customers order from their own browser. One tap, no friction, no drop-off.'
-                            },
-                            {
-                                t: 'Menu changes instantly',
-                                d: 'Mark an item unavailable or update a price without reprinting anything.'
-                            },
-                        ].map((f) => (
-                            <div key={f.t} className="card-soft">
-                                <h3 className="text-base font-semibold text-ink dark:text-white">{f.t}</h3>
-                                <p className="mt-2 text-sm text-muted">{f.d}</p>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </section>
+        <section id="workflow" className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24">
+            <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] lg:items-end"><div><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#657a3c] dark:text-[#c5ef7c]">From scan to service</p><h2 className="mt-3 max-w-lg text-3xl font-semibold leading-tight tracking-[-0.055em] text-[#191b19] dark:text-white sm:text-4xl">A guest journey your team can follow.</h2></div><p className="max-w-xl text-sm leading-6 text-[#73756f] dark:text-gray-400 lg:justify-self-end">The core path is connected in the current application: customers browse a venue menu and send an order, while staff manage orders through a clear status flow.</p></div>
+            <ol className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                {[{n:'01',title:'Scan',desc:'A table QR opens the venue menu.',icon:QrCode},{n:'02',title:'Browse',desc:'Guests explore dishes and options.',icon:Utensils},{n:'03',title:'Order',desc:'Items are sent to the restaurant.',icon:ClipboardList},{n:'04',title:'Prepare',desc:'Staff move orders through service.',icon:CookingPot},{n:'05',title:'Serve',desc:'The order reaches its final stage.',icon:Check}].map(({n,title,desc,icon:Icon},index) => <li key={n} className="relative rounded-xl border border-[#e5e4de] bg-white/70 p-4 dark:border-white/[0.08] dark:bg-white/[0.025] lg:min-h-[150px]">{index < 4 && <span aria-hidden className="absolute -right-2.5 top-7 z-10 hidden h-px w-2.5 bg-[#c3c5bb] dark:bg-white/20 lg:block"/>}<div className="flex items-center justify-between"><span className="font-mono text-[10px] text-[#92948b] dark:text-gray-500">{n}</span><Icon className="h-4 w-4 text-[#71854f] dark:text-[#c5ef7c]"/></div><h3 className="mt-5 text-sm font-semibold">{title}</h3><p className="mt-1.5 text-[11px] leading-5 text-[#73756f] dark:text-gray-400">{desc}</p></li>)}
+            </ol>
+        </section>
 
-            {/* Pricing */}
-            <section id="pricing" className="border-t border-hairline px-6 py-section dark:border-gray-800">
-                <div className="mx-auto max-w-6xl">
-                    <h2 className="text-2xl">Pricing</h2>
-                    <div className="mt-10 grid gap-6 sm:grid-cols-3">
-                        {[
-                            {
-                                name: 'Starter',
-                                price: 'Free',
-                                d: 'Up to 6 tables',
-                                items: ['Live order dashboard', 'QR code generation', 'Menu & category editor']
-                            },
-                            {
-                                name: 'Growth',
-                                price: '$29/mo',
-                                d: 'Up to 20 tables',
-                                items: ['Everything in Starter', 'Analytics & best-sellers', 'Priority support'],
-                                featured: true
-                            },
-                            {
-                                name: 'Multi-venue',
-                                price: 'Custom',
-                                d: 'Unlimited tables',
-                                items: ['Everything in Growth', 'Multiple venues', 'Roles & permissions']
-                            },
-                        ].map((p) => (
-                            <div
-                                key={p.name}
-                                className={
-                                    p.featured
-                                        ? 'rounded-lg bg-surface-dark p-8 text-white'
-                                        : 'card'
-                                }
-                            >
-                                <h3 className="text-lg font-semibold">{p.name}</h3>
-                                <p className="mt-3 font-display text-3xl font-semibold">{p.price}</p>
-                                <p className={`mt-1 text-sm ${p.featured ? 'text-gray-400' : 'text-muted'}`}>{p.d}</p>
-                                <ul className={`mt-5 space-y-2 text-sm ${p.featured ? 'text-gray-300' : 'text-muted'}`}>
-                                    {p.items.map((i) => <li key={i}>· {i}</li>)}
-                                </ul>
-                                <Link
-                                    href="/admin/login"
-                                    className={`mt-6 block rounded-md px-4 py-2.5 text-center text-sm font-semibold ${
-                                        p.featured ? 'bg-white text-ink' : 'btn-primary'
-                                    }`}
-                                >
-                                    {p.price === 'Custom' ? 'Talk to us' : 'Get started'}
-                                </Link>
-                            </div>
-                        ))}
-                    </div>
+        <section id="features" className="border-y border-[#e5e4de] bg-[#efeee8] dark:border-white/[0.08] dark:bg-[#191b19]">
+            <div className="mx-auto max-w-7xl px-5 py-20 sm:px-8 sm:py-24">
+                <div className="max-w-xl"><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#657a3c] dark:text-[#c5ef7c]">Made for the room, not the spreadsheet</p><h2 className="mt-3 text-3xl font-semibold tracking-[-0.055em] text-[#191b19] dark:text-white sm:text-4xl">The details that keep service in rhythm.</h2></div>
+                <div className="mt-10 grid gap-4 lg:grid-cols-12">
+                    <article className="rounded-2xl border border-[#dfdfd7] bg-[#f9f8f4] p-6 dark:border-white/[0.08] dark:bg-[#121411] sm:p-8 lg:col-span-7"><div className="flex items-start justify-between gap-4"><div><span className="text-[10px] font-bold uppercase tracking-wider text-[#6a7d46] dark:text-[#c5ef7c]">Guest experience</span><h3 className="mt-3 max-w-md text-2xl font-semibold tracking-[-0.045em]">A digital menu that starts at the table.</h3><p className="mt-3 max-w-md text-sm leading-6 text-[#73756f] dark:text-gray-400">Guests use a table QR to browse the venue menu, customize their order, and follow its progress from their phone.</p></div><QrCode className="mt-1 h-5 w-5 shrink-0 text-[#71854f] dark:text-[#c5ef7c]"/></div><div className="mt-7 grid grid-cols-[1fr_auto] items-center gap-4 rounded-xl border border-[#e5e4de] bg-white p-4 dark:border-white/10 dark:bg-white/[0.035]"><div><p className="text-[9px] font-bold uppercase tracking-[0.15em] text-[#82847d] dark:text-gray-500">Menu preview · sample item</p><p className="mt-2 text-sm font-semibold">Roasted tomato rigatoni</p><p className="mt-1 text-[11px] text-[#73756f] dark:text-gray-400">Basil, parmesan, slow-roasted tomato</p></div><span className="rounded-lg bg-[#eef2e7] px-3 py-2 text-xs font-bold text-[#536b34] dark:bg-[#c5ef7c]/10 dark:text-[#c5ef7c]">€14.00</span></div></article>
+                    <article className="rounded-2xl border border-[#dfdfd7] bg-[#f9f8f4] p-6 dark:border-white/[0.08] dark:bg-[#121411] sm:p-8 lg:col-span-5"><span className="text-[10px] font-bold uppercase tracking-wider text-[#6a7d46] dark:text-[#c5ef7c]">Restaurant operations</span><h3 className="mt-3 text-2xl font-semibold tracking-[-0.045em]">Keep tables and orders close.</h3><p className="mt-3 text-sm leading-6 text-[#73756f] dark:text-gray-400">Give staff a focused place for the live order queue, active tables, and the tools they need during a shift.</p><div className="mt-7 space-y-2">{[{icon:ClipboardList,label:'Order status workflow'},{icon:Utensils,label:'Tables and QR codes'},{icon:ChefHat,label:'Menu and availability'}].map(({icon:Icon,label})=><div key={label} className="flex items-center gap-3 rounded-lg border border-[#e5e4de] bg-white/80 px-3 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.025]"><Icon className="h-4 w-4 text-[#71854f] dark:text-[#c5ef7c]"/><span className="text-xs font-medium">{label}</span><Check className="ml-auto h-3.5 w-3.5 text-[#71854f] dark:text-[#c5ef7c]"/></div>)}</div></article>
+                    <article className="grid gap-6 rounded-2xl border border-[#242722] bg-[#191b19] p-6 text-white dark:border-white/10 sm:grid-cols-[0.8fr_1.2fr] sm:items-center sm:p-8 lg:col-span-12"><div><span className="text-[10px] font-bold uppercase tracking-wider text-[#c5ef7c]">A small hands-on demo</span><h3 className="mt-3 text-2xl font-semibold tracking-[-0.045em] text-white">See an order move through service.</h3><p className="mt-3 max-w-sm text-sm leading-6 text-gray-400">Select a sample ticket and advance its status. This preview runs locally and never creates a real order.</p></div><OrderLifecycleDemo/></article>
                 </div>
-            </section>
+            </div>
+        </section>
 
-            {/* Footer — always dark, per spec, regardless of page theme */}
-            <footer className="bg-surface-dark px-6 py-16 text-gray-400">
-                <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 text-sm sm:flex-row">
-                    <span className="font-display font-semibold text-white">DineFlow</span>
-                    <div className="flex gap-6">
-                        <Link href="/admin/login" className="hover:text-white">Sign in</Link>
-                        <a href="#pricing" className="hover:text-white">Pricing</a>
-                    </div>
-                </div>
-            </footer>
-        </div>
-    );
+        <section id="technology" className="mx-auto grid max-w-7xl gap-10 px-5 py-20 sm:px-8 sm:py-24 lg:grid-cols-[0.75fr_1.25fr] lg:items-center">
+            <div><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#657a3c] dark:text-[#c5ef7c]">Thoughtful under the surface</p><h2 className="mt-3 max-w-md text-3xl font-semibold leading-tight tracking-[-0.055em] text-[#191b19] dark:text-white sm:text-4xl">Built as a product, engineered as a system.</h2><p className="mt-4 max-w-md text-sm leading-6 text-[#73756f] dark:text-gray-400">The application separates the customer experience from venue operations, while keeping venue access and order changes scoped to the right team.</p><Link href={githubUrl} target="_blank" rel="noreferrer" className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-[#526b32] hover:text-[#35451e] dark:text-[#c5ef7c] dark:hover:text-white">Explore the source <ArrowUpRight className="h-4 w-4"/><span className="sr-only">(opens in a new tab)</span></Link></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+                {[{icon:Code2,title:'Next.js + TypeScript',text:'App Router frontend for customer, staff, and owner experiences.'},{icon:CookingPot,title:'NestJS + Prisma',text:'Structured API and data layer for venue and order workflows.'},{icon:ShieldCheck,title:'Venue-scoped access',text:'Membership roles and tenant-scoped queries organize access by venue.'},{icon:Radio,title:'Socket.IO events',text:'Order creation and status changes are broadcast to venue staff.'}].map(({icon:Icon,title,text})=><article key={title} className="rounded-xl border border-[#e5e4de] bg-white/75 p-5 dark:border-white/[0.08] dark:bg-white/[0.025]"><Icon className="h-4 w-4 text-[#71854f] dark:text-[#c5ef7c]"/><h3 className="mt-4 text-sm font-semibold">{title}</h3><p className="mt-1.5 text-xs leading-5 text-[#73756f] dark:text-gray-400">{text}</p></article>)}
+            </div>
+        </section>
+
+        <section className="px-5 pb-20 sm:px-8 sm:pb-24"><div className="mx-auto flex max-w-7xl flex-col justify-between gap-8 rounded-2xl bg-[#191b19] px-6 py-10 text-white sm:px-10 sm:py-12 lg:flex-row lg:items-center"><div><p className="text-[10px] font-bold uppercase tracking-[0.17em] text-[#c5ef7c]">A better flow starts at the table</p><h2 className="mt-3 max-w-2xl text-3xl font-semibold tracking-[-0.055em] text-white sm:text-4xl">Built to bring the room together.</h2><p className="mt-3 max-w-xl text-sm leading-6 text-gray-400">Explore the product experience or take a look at how DineFlow is built.</p></div><div className="flex shrink-0 flex-wrap gap-3"><Link href="/admin/login" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[#c5ef7c] px-4 text-sm font-bold text-[#191b19] transition hover:bg-[#d4f69a]">Create a venue <ArrowRight className="h-4 w-4"/></Link><Link href={githubUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-white/15 px-4 text-sm font-semibold text-white transition hover:bg-white/[0.06]">View source <ArrowUpRight className="h-4 w-4"/><span className="sr-only">(opens in a new tab)</span></Link></div></div></section>
+
+        <footer className="border-t border-[#e5e4de] dark:border-white/[0.08]"><div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 py-8 sm:px-8 md:flex-row md:items-center md:justify-between"><Link href="/" className="flex items-center gap-2 text-sm font-bold"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#191b19] dark:bg-[#c5ef7c]"><Utensils className="h-3.5 w-3.5 text-[#c5ef7c] dark:text-[#191b19]"/></span>DineFlow</Link><p className="text-xs text-[#73756f] dark:text-gray-500">Restaurant ordering, from scan to service.</p><nav aria-label="Footer navigation" className="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#73756f] dark:text-gray-400"><a href="#workflow" className="hover:text-[#191b19] dark:hover:text-white">How it works</a><a href="#features" className="hover:text-[#191b19] dark:hover:text-white">Features</a><Link href="/admin/login" className="hover:text-[#191b19] dark:hover:text-white">Sign in</Link><Link href={githubUrl} target="_blank" rel="noreferrer" className="hover:text-[#191b19] dark:hover:text-white">GitHub<span className="sr-only"> (opens in a new tab)</span></Link></nav><span className="text-[10px] text-[#92948b] dark:text-gray-600">© {new Date().getFullYear()} DineFlow</span></div></footer>
+    </main>;
 }

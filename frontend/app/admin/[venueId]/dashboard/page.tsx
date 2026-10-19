@@ -258,11 +258,11 @@ export default function StaffDashboardPage({
             : COLUMNS;
 
     return (
-        <div className="flex h-screen flex-col bg-canvas text-ink dark:bg-surface-dark dark:text-white">
-            <header className="flex flex-col gap-2 border-b border-hairline px-4 py-3 dark:border-gray-800 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex h-[calc(100dvh-3.5rem)] flex-col bg-[#f7f6f2] text-ink dark:bg-surface-dark dark:text-white lg:h-screen">
+            <header className="flex flex-col gap-3 border-b border-hairline bg-canvas/90 px-4 py-3 backdrop-blur dark:border-white/[0.08] dark:bg-surface-dark-elevated/90 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div className="flex items-center justify-between gap-3">
                     <h1 className="text-lg">
-                        Order board
+                        Live orders
                     </h1>
 
                     {isWaiter && (
@@ -401,7 +401,7 @@ export default function StaffDashboardPage({
                 onDragEnd={handleDragEnd}
             >
                 <div
-                    className="flex flex-1 snap-x snap-mandatory gap-3 overflow-x-auto overflow-y-hidden p-3 sm:grid sm:snap-none sm:overflow-x-visible"
+                    className="flex flex-1 snap-x snap-mandatory gap-4 overflow-x-auto overflow-y-hidden bg-[#f7f6f2] p-4 dark:bg-surface-dark sm:grid sm:snap-none sm:overflow-x-visible sm:p-5"
                     style={{
                         gridTemplateColumns: `repeat(${visibleColumns.length}, minmax(0, 1fr))`,
                     }}
@@ -440,7 +440,7 @@ export default function StaffDashboardPage({
                                             provided.innerRef
                                         }
                                         {...provided.droppableProps}
-                                        className={`flex w-[85vw] shrink-0 snap-center flex-col overflow-hidden rounded-lg bg-surface-card dark:bg-surface-dark-elevated sm:w-auto sm:shrink ${
+                                        className={`flex w-[85vw] shrink-0 snap-center flex-col overflow-hidden rounded-xl border border-hairline bg-[#efeee8] dark:border-white/[0.07] dark:bg-[#191c17] sm:w-auto sm:shrink ${
                                             snapshot.isDraggingOver
                                                 ? 'ring-2 ring-ink dark:ring-white'
                                                 : ''

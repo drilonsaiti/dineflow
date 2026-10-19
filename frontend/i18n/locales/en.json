@@ -21,6 +21,9 @@
     "ordersToday": "{n} orders today"
   },
   "itemDetail": {
+    "close": "Close",
+    "decreaseQuantity": "Decrease quantity",
+    "increaseQuantity": "Increase quantity",
     "required": "Required",
     "optional": "Optional",
     "upTo": "up to {n}",
@@ -31,6 +34,8 @@
     "choose": "Please choose {group}."
   },
   "cart": {
+    "viewCartOne": "View cart · {count} item",
+    "viewCartMany": "View cart · {count} items",
     "title": "Your table's order",
     "sharedNote": "Everyone at this table shares this cart — add, edit, or remove anything.",
     "yourNameLabel": "Your name (optional — shows on items you add)",
@@ -57,6 +62,11 @@
     "detailsToggle": "Add your name, phone, or a note (optional)"
   },
   "tracking": {
+    "statusCancelled": "Cancelled",
+    "loading": "Loading order…",
+    "orderStatus": "Order status",
+    "itemizedBill": "Itemized bill",
+    "addTip": "Add a tip",
     "orderLabel": "Order",
     "for": "for {name}",
     "cancelled": "This order was cancelled. Ask staff if you have questions.",

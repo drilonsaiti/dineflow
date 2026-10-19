@@ -31,6 +31,7 @@ export default function AnalyticsPage({
         busiestTables,
         busiestHours,
         feedback,
+        staffPerformance,
     } = useAnalytics(venueId);
 
     if (isLoading || !summary) {
@@ -48,7 +49,7 @@ export default function AnalyticsPage({
                 <div className="flex flex-wrap items-end justify-between gap-4">
                     <div><p className="text-sm font-medium text-muted">Your service at a glance</p><h1 className="mt-1 text-3xl">Analytics</h1><p className="mt-1 text-sm text-muted">Understand what’s working and when your team is busiest.</p></div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <input type="date" value={exportSince} onChange={(e) => setExportSince(e.target.value)} className="input text-sm" />
                         <span className="text-sm text-gray-400">to</span>
                         <input type="date" value={exportUntil} onChange={(e) => setExportUntil(e.target.value)} className="input text-sm" />
@@ -91,8 +92,14 @@ export default function AnalyticsPage({
                     />
                 </div>
 
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                <section className="card md:col-span-2 xl:col-span-3">
+                    <h2 className="text-lg">Staff activity</h2>
+                    <p className="mt-1 text-sm text-muted">Orders taken, sales handled, and order updates by team member.</p>
+                    <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{staffPerformance.map((member: any) => <div key={member.userId} className="rounded-xl border border-hairline p-3 dark:border-white/10"><p className="font-medium">{member.name}</p><p className="mt-1 text-sm text-muted">{member.ordersTaken} orders · {formatCents(member.salesCents, currency)} sales · {member.orderUpdates} updates</p></div>)}</div>
+                </section>
                 {/* Average ready time */}
-                <div className="card">
+                <div className="card border-l-4 border-l-primary">
                     <h2 className="text-sm font-medium text-muted">
                         Avg. time from Received to Ready
                     </h2>
@@ -208,6 +215,9 @@ export default function AnalyticsPage({
                     )}
                 </div>
 
+                </div>
+
+                <div className="grid gap-4 xl:grid-cols-2">
                 {/* Best sellers */}
                 <div className="card">
                     <h2 className="text-sm font-medium text-muted">
@@ -307,12 +317,13 @@ export default function AnalyticsPage({
 
                                 <Bar
                                     dataKey="count"
-                                    fill="#5e6ad2"
+                                    fill="#657b3e"
                                     radius={[3, 3, 0, 0]}
                                 />
                             </BarChart>
                         </ResponsiveContainer>
                     </div>
+                </div>
                 </div>
             </div>
         </RequireOwnerOrManager>

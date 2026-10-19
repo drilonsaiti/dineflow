@@ -60,14 +60,14 @@ export default function MenuAdminPage({params}: { params: Promise<{ venueId: str
 
                 {lowStockItems.length > 0 && (
                     <div
-                        className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning">
+                        className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/[0.08] p-4 text-sm text-warning">
                         <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden/>
                         <span>Running low: {lowStockItems.map((i: any) => `${i.name} (${i.stockCount} left)`).join(', ')}</span>
                     </div>
                 )}
 
                 <CategoryForm venueId={venueId} onCreated={invalidateCategories}/>
-                <details className="group rounded-lg border border-hairline bg-canvas p-4 dark:border-white/10 dark:bg-surface-dark-elevated">
+                <details className="group rounded-xl border border-hairline bg-canvas p-4 shadow-sm dark:border-white/[0.09] dark:bg-surface-dark-elevated">
                     <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-ink marker:hidden dark:text-white"><span className="min-w-0 flex-1">Dietary labels and allergens <span className="ml-1 text-xs font-normal text-muted">Manage the filters guests see</span></span><ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden /></summary>
                     <div className="mt-4"><TagManager venueId={venueId} onChange={() => refetchTags()}/></div>
                 </details>
@@ -77,8 +77,8 @@ export default function MenuAdminPage({params}: { params: Promise<{ venueId: str
 
                 <div className="space-y-6">
                     {categories.map((category) => (
-                        <div key={category.id} className="card !p-5">
-                            <div className="flex items-center justify-between">
+                        <div key={category.id} className="card !p-0 shadow-sm sm:!p-0">
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4 dark:border-white/[0.08] sm:px-6">
                                 <div><h2 className="text-lg">{category.name}</h2><p className="mt-0.5 text-xs text-muted">{category.items.length} menu item{category.items.length === 1 ? '' : 's'}</p></div>
                                 <div className="flex items-center gap-3">
                                     <button className="btn-secondary !min-h-[36px] !px-3 !py-1.5"
@@ -100,9 +100,9 @@ export default function MenuAdminPage({params}: { params: Promise<{ venueId: str
                                           }}/>
                             )}
 
-                            <ul className="mt-4 divide-y divide-hairline dark:divide-gray-800">
+                            <ul className="divide-y divide-hairline px-5 dark:divide-white/[0.07] sm:px-6">
                                 {category.items.map((item: any) => (
-                                    <li key={item.id} className="py-3">
+                                    <li key={item.id} className="py-4">
                                         {editingItem?.item.id === item.id ? (
                                             <ItemForm
                                                 venueId={venueId}
@@ -115,7 +115,7 @@ export default function MenuAdminPage({params}: { params: Promise<{ venueId: str
                                                 }}
                                             />
                                         ) : (
-                                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
                                                 <div className={`min-w-0 ${!item.isAvailable ? 'opacity-50' : ''}`}>
                                                     <p className="truncate font-medium text-ink dark:text-white">
                                                         {item.name}{' '}
@@ -127,7 +127,7 @@ export default function MenuAdminPage({params}: { params: Promise<{ venueId: str
                                                         <p className="mt-1 text-xs text-muted-soft">{item.modifierGroups.map((g: any) => g.name).join(' · ')}</p>
                                                     )}
                                                 </div>
-                                                <div className="flex shrink-0 items-center gap-2 text-sm sm:gap-3">
+                                                <div className="flex shrink-0 items-center gap-3 text-sm sm:gap-4">
                                                     <label className="flex cursor-pointer select-none items-center gap-2 text-muted">
                                                         Available
                                                         <Switch checked={item.isAvailable} onCheckedChange={() => toggleAvailability(item.id, item.isAvailable)} />
