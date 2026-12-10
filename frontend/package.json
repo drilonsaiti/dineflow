@@ -40,5 +40,13 @@
     "postcss": "^8.4.40",
     "tailwindcss": "^3.4.7",
     "typescript": "^5.5.4"
+  },
+  "overrides": {
+    "engine.io-client": {
+      "ws": "8.23.2"
+    },
+    "@sentry/bundler-plugins": {
+      "glob": "14.0.9"
+    }
   }
 }

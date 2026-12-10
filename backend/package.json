@@ -55,5 +55,8 @@
     "prisma": "^5.19.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.5.4"
+  },
+  "overrides": {
+    "glob": "14.0.9"
   }
 }
