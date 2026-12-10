@@ -16,8 +16,8 @@ export function useAdvanceOrderStatus(venueId: string, station?: string) {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({orderId, status}: { orderId: string; status: string }) =>
-            api.patch<StaffOrder>(`/venues/${venueId}/orders/${orderId}/status`, {status}),
+        mutationFn: ({orderId, status, expectedVersion}: { orderId: string; status: string; expectedVersion: number }) =>
+            api.patch<StaffOrder>(`/venues/${venueId}/orders/${orderId}/status`, {status, expectedVersion}),
 
         // Optimistic update: same UX as before (card moves instantly), but
         // now expressed as React Query's built-in optimistic-update pattern

@@ -1,4 +1,4 @@
-import {BadRequestException, GoneException, Injectable, NotFoundException,} from '@nestjs/common';
+import {BadRequestException, ConflictException, GoneException, Injectable, NotFoundException,} from '@nestjs/common';
 import {OrderStatus} from '@prisma/client';
 import {PrismaService} from '../prisma/prisma.service';
 import {PlaceOrderDto} from './dto/place-order.dto';
@@ -10,6 +10,16 @@ import {MenuService} from "../menu/menu.service";
 import {SubmitFeedbackDto} from "./submit-feedback.dto";
 import {PrinterService} from "../printer/printer.service";
 import { StaffPlaceOrderDto } from "./dto/staff-place-order.dto";
+
+const statusTicket = {
+                    items: {include: {menuItem: true, modifiers: {include: {modifierOption: true}}}},
+                    table: true,
+                    statusEvents: {
+                        orderBy: {changedAt: 'desc'},
+                        take: 1,
+                        include: {changedBy: {select: {id: true, email: true, fullName: true}}}
+                    },
+                } as const;
 
 @Injectable()
 export class OrdersService {
@@ -145,17 +155,12 @@ export class OrdersService {
         toStatus: OrderStatus,
         staffUserId: string,
         staffRole: string,
+        expectedVersion: number,
     ) {
-        const updatedOrder = await this.prisma.withVenueScope(venueId, async (tx) => {
+        const result = await this.prisma.withVenueScope(venueId, async (tx) => {
             await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId}::uuid AND "venueId" = ${venueId}::uuid FOR UPDATE`;
             const order = await tx.order.findUnique({where: {id: orderId}});
             if (!order || order.venueId !== venueId) throw new NotFoundException('Order not found.');
-
-            try {
-                assertValidTransition(order.status, toStatus);
-            } catch (e) {
-                throw new BadRequestException((e as Error).message);
-            }
 
             // Marking SERVED is the one action that's claim-gated: a waiter can
             // only serve a table they've claimed, so accountability for "who
@@ -168,18 +173,21 @@ export class OrdersService {
                 }
             }
 
+            if (order.status === toStatus && order.version === expectedVersion + 1) {
+                return {order: await tx.order.findUniqueOrThrow({where: {id: orderId}, include: statusTicket}), changed: false};
+            }
+            if (order.version !== expectedVersion) throw new ConflictException('This ticket changed. Refresh and try again.');
+
+            try {
+                assertValidTransition(order.status, toStatus);
+            } catch (e) {
+                throw new BadRequestException((e as Error).message);
+            }
+
             const updated = await tx.order.update({
                 where: {id: orderId},
-                data: {status: toStatus, statusEvents: {create: {status: toStatus, changedByUserId: staffUserId}}},
-                include: {
-                    items: {include: {menuItem: true, modifiers: {include: {modifierOption: true}}}},
-                    table: true,
-                    statusEvents: {
-                        orderBy: {changedAt: 'desc'},
-                        take: 1,
-                        include: {changedBy: {select: {id: true, email: true, fullName: true}}}
-                    },
-                },
+                data: {status: toStatus, version: {increment: 1}, statusEvents: {create: {status: toStatus, changedByUserId: staffUserId}}},
+                include: statusTicket,
             });
 
             if (toStatus === OrderStatus.CANCELLED) {
@@ -197,11 +205,12 @@ export class OrdersService {
                     }
                 }
             }
-            return updated;
+            return {order: updated, changed: true};
         });
-        this.gateway.emitOrderEvent(venueId, 'order_updated', updatedOrder);
+        if (!result.changed) return result.order;
+        this.gateway.emitOrderEvent(venueId, 'order_updated', result.order);
         if (toStatus === OrderStatus.CANCELLED) await this.menuService.invalidatePublicMenuCache(venueId);
-        return updatedOrder;
+        return result.order;
     }
 
     async listForTable(venueId: string, tableId: string, take = 100, skip = 0) {

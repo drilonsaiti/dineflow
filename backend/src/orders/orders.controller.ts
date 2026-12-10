@@ -6,7 +6,7 @@ import {VenueScopeGuard} from '../common/venue-scope.guard';
 import {CurrentUser, CurrentVenue} from '../common/current-user.decorator';
 import {AuthenticatedUser} from '../auth/supabase-jwt.strategy';
 import {OrderStatus, VenueRole} from '@prisma/client';
-import {IsIn} from 'class-validator';
+import {IsIn, IsInt, Min} from 'class-validator';
 import {Throttle} from '@nestjs/throttler';
 import {SubmitFeedbackDto} from "./submit-feedback.dto";
 import {Roles} from "../common/roles.decorator";
@@ -15,6 +15,10 @@ import {StaffPlaceOrderDto} from "./dto/staff-place-order.dto";
 class AdvanceStatusDto {
     @IsIn(Object.values(OrderStatus))
     status!: OrderStatus;
+
+    @IsInt()
+    @Min(0)
+    expectedVersion!: number;
 }
 
 @Controller()
@@ -58,7 +62,7 @@ export class OrdersController {
         @Body() dto: AdvanceStatusDto,
         @CurrentUser() user: AuthenticatedUser,
     ) {
-        return this.ordersService.advanceStatus(scope.venueId, orderId, dto.status, user.id, scope.role);
+        return this.ordersService.advanceStatus(scope.venueId, orderId, dto.status, user.id, scope.role, dto.expectedVersion);
     }
 
     @Get('venues/:venueId/tables/:tableId/orders')

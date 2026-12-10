@@ -325,6 +325,7 @@ model Order {
   venueId            String      @db.Uuid
   tableId            String      @db.Uuid
   dailyNumber        Int
+  version            Int         @default(0)
   status             OrderStatus @default(RECEIVED)
   customerName       String?
   customerPhone      String? // optional at order time (section 15) — enables SMS-when-Ready later without a schema change

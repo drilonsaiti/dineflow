@@ -35,6 +35,7 @@ import {playNotificationSound} from '@/lib/notification-sound';
 export interface StaffOrder {
     id: string;
     dailyNumber: number;
+    version: number;
     tableId: string;
     status:
         | 'RECEIVED'
@@ -206,6 +207,7 @@ export default function StaffDashboardPage({
     ) {
         advanceStatusMutation.mutate({
             orderId: order.id,
+            expectedVersion: order.version,
             status: toStatus,
         });
     }
