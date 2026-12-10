@@ -1,6 +1,6 @@
 'use client';
 
-import {use, useEffect, useState} from 'react';
+import {use, useEffect, useRef, useState} from 'react';
 import {
     DragDropContext,
     Draggable,
@@ -8,12 +8,12 @@ import {
     DropResult,
 } from '@hello-pangea/dnd';
 import {isAdjacentTransition} from '@/lib/order-transitions';
+import {subscribeQueue} from '@/lib/queue-sync';
 import {acquireSocket, joinVenueRoom} from '@/lib/socket';
 import {
     useAdvanceOrderStatus,
     useFireCourse,
     useOrders,
-    useOrderSocketSync,
 } from '@/hooks/useOrders';
 import {
     Select,
@@ -96,20 +96,12 @@ export default function StaffDashboardPage({
     const [soundOn, setSoundOn] = useState(true);
     const [showAllColumns, setShowAllColumns] = useState(false);
 
-    const {data: orders = [], refetch} = useOrders(
+    const {data: orders = [], refetch, isPending, isError} = useOrders(
         venueId,
         station || undefined,
     );
 
     const advanceStatusMutation = useAdvanceOrderStatus(
-        venueId,
-        station || undefined,
-    );
-
-    const {
-        onOrderCreated,
-        onOrderUpdated,
-    } = useOrderSocketSync(
         venueId,
         station || undefined,
     );
@@ -127,80 +119,23 @@ export default function StaffDashboardPage({
         station || undefined,
     );
 
+    const alerts = useRef({soundOn, autoPrint, role, assignments, currentUserId});
+    alerts.current = {soundOn, autoPrint, role, assignments, currentUserId};
     useEffect(() => {
         const {socket, release} = acquireSocket();
-
-        function handleConnect() {
-            setConnected(true);
-            joinVenueRoom(venueId, station || undefined);
-            refetch();
-        }
-
-        function handleDisconnect() {
-            setConnected(false);
-        }
-
-        function handleOrderCreated(order: StaffOrder) {
-            onOrderCreated(order);
-
-            if (soundOn) {
-                playNotificationSound('order');
-            }
-
-            if (autoPrint) {
-                window.open(
-                    `/admin/${venueId}/print-ticket/${order.id}`,
-                    '_blank',
-                    'width=320,height=600',
-                );
-            }
-        }
-
-        function handleOrderUpdated(order: StaffOrder) {
-            onOrderUpdated(order);
-
-            if (soundOn && order.status === 'READY') {
-                const isOwnerOrManager = role !== 'STAFF';
-
-                const claimedByMe = assignments.some(
-                    (a) =>
-                        a.tableId === order.tableId &&
-                        a.userId === currentUserId,
-                );
-
-                if (isOwnerOrManager || claimedByMe) {
+        const unsubscribe = subscribeQueue(socket, {venueId, station}, () => joinVenueRoom(venueId, station || undefined),
+            () => refetch(), setConnected, (event, notice) => {
+                const settings = alerts.current;
+                if (event === 'order_created') {
+                    if (settings.soundOn) playNotificationSound('order');
+                    if (settings.autoPrint) window.open(`/admin/${venueId}/print-ticket/${notice.id}`, '_blank', 'width=320,height=600');
+                } else if (settings.soundOn && notice.status === 'READY' && (settings.role !== 'STAFF' ||
+                    settings.assignments.some(a => a.tableId === notice.tableId && a.userId === settings.currentUserId))) {
                     playNotificationSound('ready');
                 }
-            }
-        }
-
-        socket.on('connect', handleConnect);
-        socket.on('disconnect', handleDisconnect);
-        socket.on('order_created', handleOrderCreated);
-        socket.on('order_updated', handleOrderUpdated);
-
-        if (socket.connected) {
-            handleConnect();
-        }
-
-        return () => {
-            socket.off('connect', handleConnect);
-            socket.off('disconnect', handleDisconnect);
-            socket.off('order_created', handleOrderCreated);
-            socket.off('order_updated', handleOrderUpdated);
-            release();
-        };
-
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [
-        venueId,
-        station,
-        soundOn,
-        autoPrint,
-        role,
-        assignments,
-        currentUserId,
-    ]);
+            });
+        return () => { unsubscribe(); release(); };
+    }, [venueId, station, refetch]);
 
     function advance(
         order: StaffOrder,
@@ -313,7 +248,7 @@ export default function StaffDashboardPage({
                             }`}
                         />
 
-                        {connected
+                        {connected && !isError
                             ? 'Live'
                             : 'Reconnecting…'}
                     </span>
@@ -354,6 +289,8 @@ export default function StaffDashboardPage({
                 </div>
             </header>
 
+            {isPending && <p role="status">Loading tickets…</p>}
+            {isError && <p role="alert">Ticket refresh failed. <button onClick={() => refetch()}>Retry</button></p>}
             <TableRequestsPanel
                 venueId={venueId}
             />

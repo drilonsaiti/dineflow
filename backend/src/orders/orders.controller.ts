@@ -57,7 +57,7 @@ export class OrdersController {
         @Query('take') take?: string,
         @Query('skip') skip?: string,
     ) {
-        return this.ordersService.listForVenue(scope.venueId, station, Number(take) || 100, Number(skip) || 0);
+        return this.ordersService.listForVenue(scope.venueId, station, take === undefined ? undefined : Number(take) || 100, Math.max(0, Number(skip) || 0));
     }
 
     @Patch('venues/:venueId/orders/:orderId/status')

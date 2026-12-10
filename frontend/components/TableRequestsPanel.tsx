@@ -27,12 +27,12 @@ export function TableRequestsPanel({venueId}: { venueId: string }) {
         const {socket, release} = acquireSocket();
 
         function handleCreated(req: any) {
-            onCreated(req);
+            onCreated();
             playNotificationSound('table-request');
         }
 
         function handleUpdated(req: any) {
-            onUpdated(req);
+            onUpdated();
         }
 
         socket.on('table_request_created', handleCreated);

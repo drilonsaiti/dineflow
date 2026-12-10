@@ -2,6 +2,7 @@ import {io, Socket} from 'socket.io-client';
 import {getAccessToken} from './supabase';
 
 let socket: Socket | null = null;
+let joinAttempt = 0;
 let activeConsumers = 0; // how many mounted components currently want this socket alive
 
 export function getSocket(): Socket {
@@ -17,8 +18,9 @@ export function getSocket(): Socket {
  * this both on initial connect and on every reconnect, since a stale
  * membership check should never be trusted after a dropped connection. */
 export async function joinVenueRoom(venueId: string, station?: string) {
+    const attempt = ++joinAttempt;
     const token = await getAccessToken();
-    if (!token) return;
+    if (!token || attempt !== joinAttempt || !getSocket().connected) return;
     getSocket().emit('join_venue', {token, venueId, station});
 }
 

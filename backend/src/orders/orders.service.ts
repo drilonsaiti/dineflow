@@ -144,12 +144,13 @@ export class OrdersService {
 
     // ---------- Staff-facing (authenticated, venue-scoped) ----------
 
-    async listForVenue(venueId: string, station?: string, take = 100, skip = 0) {
+    async listForVenue(venueId: string, station?: string, take?: number, skip = 0) {
         return this.prisma.withVenueScope(venueId, (tx) =>
             tx.order.findMany({
                 where: { venueId, status: { notIn: [OrderStatus.SERVED, OrderStatus.CANCELLED] }, ...(station ? { items: { some: { menuItem: { category: { station } } } } } : {}) },
                 include: {
                     items: {
+                        where: station ? {menuItem: {category: {station}}} : undefined,
                         include: {
                             menuItem: {include: {category: true}},
                             modifiers: {include: {modifierOption: true}}
@@ -162,8 +163,8 @@ export class OrdersService {
                         include: {changedBy: {select: {id: true, email: true, fullName: true}}},
                     },
                 },
-                orderBy: {createdAt: 'asc'},
-                take: Math.min(take, 200),
+                orderBy: [{createdAt: 'asc'}, {id: 'asc'}],
+                take: take === undefined ? undefined : Math.max(1, Math.min(take, 200)),
                 skip,
             }),
         );
@@ -359,24 +360,26 @@ export class OrdersService {
     }
 
     async fireCourse(venueId: string, orderId: string, courseNumber: number) {
-        return this.prisma.withVenueScope(venueId, async (tx) => {
+        const result = await this.prisma.withVenueScope(venueId, async (tx) => {
+            await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId}::uuid AND "venueId" = ${venueId}::uuid FOR UPDATE`;
             const order = await tx.order.findUnique({ where: { id: orderId } });
             if (!order || order.venueId !== venueId) throw new NotFoundException('Order not found');
 
-            if (order.firedCourseNumbers.includes(courseNumber)) return order; // already fired — idempotent
+            if (order.firedCourseNumbers.includes(courseNumber)) return {order, changed: false}; // already fired — idempotent
 
             const updated = await tx.order.update({
                 where: { id: orderId },
-                data: { firedCourseNumbers: [...order.firedCourseNumbers, courseNumber] },
+                data: { version: {increment: 1}, firedCourseNumbers: [...order.firedCourseNumbers, courseNumber] },
                 include: {
                     items: { include: { menuItem: true, modifiers: { include: { modifierOption: true } } } },
                     table: true,
-                    statusEvents: { orderBy: { changedAt: 'desc' }, take: 1, include: { changedBy: true } },
+                    statusEvents: { orderBy: { changedAt: 'desc' }, take: 1, include: { changedBy: {select: {fullName: true, email: true}} } },
                 },
             });
-            this.gateway.emitOrderEvent(venueId, 'order_updated', updated);
-            return updated;
+            return {order: updated, changed: true};
         });
+        if (result.changed) this.gateway.emitOrderEvent(venueId, 'order_updated', result.order);
+        return result.order;
     }
     /** Staff-initiated order — a waiter taking a table's order verbally,
      * without the customer's phone/QR flow at all. Shares all pricing/stock/

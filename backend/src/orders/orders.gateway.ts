@@ -80,15 +80,15 @@ export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
             if (payload.station) {
                 client.join(`station:${payload.venueId}:${payload.station}`);
             }
-            client.emit('joined_venue', {venueId: payload.venueId});
+            client.emit('joined_venue', {venueId: payload.venueId, station: payload.station});
         } catch {
             client.emit('join_venue_error', {message: 'Invalid or expired session'});
         }
     }
 
     /** Called by OrdersService on every creation and every status transition. */
-    emitOrderEvent(venueId: string, event: 'order_created' | 'order_updated', data: unknown) {
-        this.server.to(`venue:${venueId}`).emit(event, data);
+    emitOrderEvent(venueId: string, event: 'order_created' | 'order_updated', data: {id: string; version: number; tableId: string; status: string}) {
+        this.server.to(`venue:${venueId}`).emit(event, {venueId, id: data.id, version: data.version, tableId: data.tableId, status: data.status});
     }
 
     emitTableRequestEvent(

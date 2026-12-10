@@ -7,8 +7,9 @@ import {StaffOrder} from '@/app/admin/[venueId]/dashboard/page';
 
 export function useOrders(venueId: string, station?: string) {
     return useQuery({
+        refetchInterval: 10000,
         queryKey: queryKeys.orders(venueId, station),
-        queryFn: () => api.get<StaffOrder[]>(`/venues/${venueId}/orders${station ? `?station=${station}` : ''}`),
+        queryFn: () => api.get<StaffOrder[]>(`/venues/${venueId}/orders${station ? `?station=${encodeURIComponent(station)}` : ''}`),
     });
 }
 
@@ -41,29 +42,11 @@ export function useAdvanceOrderStatus(venueId: string, station?: string) {
     });
 }
 
-/** Merges a socket-pushed order event straight into the cache — no refetch
- * round-trip needed, and no manual array-splicing in component state. */
-export function useOrderSocketSync(venueId: string, station?: string) {
-    const queryClient = useQueryClient();
-
-    return {
-        onOrderCreated: (order: StaffOrder) => {
-            queryClient.setQueryData<StaffOrder[]>(queryKeys.orders(venueId, station), (old) =>
-                old ? [...old, order] : [order],
-            );
-        },
-        onOrderUpdated: (order: StaffOrder) => {
-            queryClient.setQueryData<StaffOrder[]>(queryKeys.orders(venueId, station), (old) =>
-                old?.map((o) => (o.id === order.id ? order : o)),
-            );
-        },
-    };
-}
-
 export function useOrdersForTable(venueId: string, tableId: string | null) {
     return useQuery({
         queryKey: tableId ? queryKeys.ordersForTable(venueId, tableId) : ['orders-for-table', 'none'],
         queryFn: () => api.get<StaffOrder[]>(`/venues/${venueId}/tables/${tableId}/orders`),
+        refetchInterval: 10000,
         enabled: !!tableId, // only fetches once a table is actually selected
     });
 }
