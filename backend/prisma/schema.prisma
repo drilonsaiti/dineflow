@@ -357,6 +357,7 @@ model OrderItem {
   menuItemId     String  @db.Uuid
   quantity       Int     @default(1)
   note           String?
+  reservedStock  Int     @default(0)
   unitPriceCents Int
   lineTotalCents Int
   addedByLabel   String?

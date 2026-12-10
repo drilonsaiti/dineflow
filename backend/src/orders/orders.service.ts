@@ -146,7 +146,8 @@ export class OrdersService {
         staffUserId: string,
         staffRole: string,
     ) {
-        return this.prisma.withVenueScope(venueId, async (tx) => {
+        const updatedOrder = await this.prisma.withVenueScope(venueId, async (tx) => {
+            await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId}::uuid AND "venueId" = ${venueId}::uuid FOR UPDATE`;
             const order = await tx.order.findUnique({where: {id: orderId}});
             if (!order || order.venueId !== venueId) throw new NotFoundException('Order not found.');
 
@@ -181,9 +182,26 @@ export class OrdersService {
                 },
             });
 
-            this.gateway.emitOrderEvent(venueId, 'order_updated', updated);
+            if (toStatus === OrderStatus.CANCELLED) {
+                const prepared = await tx.orderStatusEvent.count({where: {orderId, status: OrderStatus.PREPARING}});
+                if (!prepared) {
+                    const reservations = await tx.orderItem.groupBy({
+                        by: ['menuItemId'], where: {orderId, reservedStock: {gt: 0}},
+                        _sum: {reservedStock: true}, orderBy: {menuItemId: 'asc'},
+                    });
+                    for (const reservation of reservations) {
+                        await tx.$executeRaw`UPDATE "MenuItem"
+                            SET "isAvailable" = ("isAvailable" OR "stockCount" = 0),
+                                "stockCount" = "stockCount" + ${reservation._sum.reservedStock}, "updatedAt" = NOW()
+                            WHERE id = ${reservation.menuItemId}::uuid AND "venueId" = ${venueId}::uuid AND "stockCount" IS NOT NULL`;
+                    }
+                }
+            }
             return updated;
         });
+        this.gateway.emitOrderEvent(venueId, 'order_updated', updatedOrder);
+        if (toStatus === OrderStatus.CANCELLED) await this.menuService.invalidatePublicMenuCache(venueId);
+        return updatedOrder;
     }
 
     async listForTable(venueId: string, tableId: string, take = 100, skip = 0) {
@@ -377,14 +395,29 @@ export class OrdersService {
         });
         const menuItemsById = new Map(menuItems.map((m: any) => [m.id, m]));
 
-        const unavailable = itemsInput.filter((i) => {
-            const item: any = menuItemsById.get(i.menuItemId);
-            return !item || !item.isAvailable || (item.stockCount != null && item.stockCount < i.quantity);
-        });
-        if (unavailable.length > 0) {
-            throw new BadRequestException({
+        const demand = new Map<string, number>();
+        for (const line of itemsInput) {
+            demand.set(line.menuItemId, (demand.get(line.menuItemId) ?? 0) + line.quantity);
+        }
+        let stockChanged = false;
+        for (const id of [...demand.keys()].sort()) {
+            const item: any = menuItemsById.get(id);
+            const quantity = demand.get(id)!;
+            let available = item?.isAvailable;
+            if (available && item.stockCount != null) {
+                const reserved = await tx.menuItem.updateMany({
+                    where: {id, venueId, isAvailable: true, stockCount: {gte: quantity}},
+                    data: {stockCount: {decrement: quantity}},
+                });
+                available = reserved.count === 1;
+                if (available) {
+                    stockChanged = true;
+                    await tx.menuItem.updateMany({where: {id, venueId, stockCount: 0}, data: {isAvailable: false}});
+                }
+            }
+            if (!available) throw new BadRequestException({
                 message: 'Some items are no longer available.',
-                unavailableMenuItemIds: unavailable.map((i) => i.menuItemId),
+                unavailableMenuItemIds: [id],
             });
         }
 
@@ -404,6 +437,7 @@ export class OrdersService {
 
             return {
                 menuItemId: menuItem.id,
+                reservedStock: menuItem.stockCount == null ? 0 : input.quantity,
                 quantity: input.quantity,
                 note: input.note,
                 addedByLabel: input.addedByLabel,
@@ -459,16 +493,6 @@ export class OrdersService {
                 statusEvents: {orderBy: {changedAt: 'desc'}, take: 1, include: {changedBy: {select: {fullName: true, email: true}}}},
             },
         });
-
-        let stockChanged = false;
-        for (const input of itemsInput) {
-            const menuItem: any = menuItemsById.get(input.menuItemId);
-            if (menuItem.stockCount != null) {
-                const newStock = menuItem.stockCount - input.quantity;
-                await tx.menuItem.update({ where: { id: menuItem.id }, data: { stockCount: newStock, isAvailable: newStock > 0 ? menuItem.isAvailable : false } });
-                stockChanged = true;
-            }
-        }
 
         return { order, stockChanged };
     }
