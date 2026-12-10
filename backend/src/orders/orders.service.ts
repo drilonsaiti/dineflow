@@ -106,7 +106,6 @@ export class OrdersService {
         if (!result.replay) {
             this.gateway.emitOrderEvent(table.venueId, 'order_created', result.order);
             if (result.stockChanged) await this.menuService.invalidatePublicMenuCache(table.venueId);
-            this.printer.printOrderTicket(table.venueId, result.order.id).catch(() => {});
         }
         return {id: result.order.id, dailyNumber: result.order.dailyNumber, status: result.order.status};
     }
@@ -547,6 +546,7 @@ export class OrdersService {
             },
         });
 
+        await this.printer.enqueue(tx, venueId, order.id);
         return { order, stockChanged };
     }
 

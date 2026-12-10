@@ -77,6 +77,8 @@ enum SubscriptionStatus {
 }
 
 model Venue {
+  printerAgent PrinterAgent?
+  printJobs PrintJob[]
   staffInvitations StaffInvitation[]
   id                        String             @id @default(uuid()) @db.Uuid
   slug                      String             @unique
@@ -321,6 +323,7 @@ enum OrderStatus {
 }
 
 model Order {
+  printJob PrintJob?
   checkoutKey String? @db.Uuid
   checkoutSignature String?
   sessionId String?
@@ -578,4 +581,30 @@ model StaffInvitation {
   inviter   User @relation(fields: [inviterId], references: [id], onDelete: Cascade)
 
   @@index([venueId])
+}
+
+model PrinterAgent {
+  venueId String @id @db.Uuid
+  tokenHash String @unique
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+}
+
+enum PrintJobStatus {
+  QUEUED
+  CLAIMED
+  PRINTED
+  FAILED
+}
+
+model PrintJob {
+  id String @id @default(uuid()) @db.Uuid
+  orderId String @unique @db.Uuid
+  venueId String @db.Uuid
+  status PrintJobStatus @default(QUEUED)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([venueId, status, createdAt])
 }

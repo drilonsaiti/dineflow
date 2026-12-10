@@ -32,10 +32,10 @@ export class LateOrderCheckerService {
             select: {id: true, lateOrderThresholdMinutes: true},
         });
 
-        for (const venue of venues) {
+        await Promise.allSettled(venues.map(async venue => {
             await this.checkLateOrders(venue.id, venue.lateOrderThresholdMinutes);
             await this.checkStaleTableRequests(venue.id, venue.lateOrderThresholdMinutes);
-        }
+        }));
     }
 
     private async checkLateOrders(venueId: string, thresholdMinutes: number) {

@@ -1,61 +1,13 @@
-# Printer bridge (reference implementation)
+# Venue printer agent
 
-This is NOT part of the NestJS backend or Next.js frontend — it's a small, separate always-on program you run on a
-computer on your venue's local network (the same network as your thermal printer), because browsers and cloud-hosted
-backends cannot open a raw socket to a printer's port 9100.
+On a computer connected to the venue printer, install Node.js 20.19 or newer. In DineFlow venue settings, choose **Issue printer credential**. Store the displayed credential in the service environment on that computer.
 
-It receives the JSON ticket the backend POSTs to `printerBridgeUrl` and translates it into ESC/POS commands using the
-`node-thermal-printer`
-package, sent directly to the printer's IP.
+Set `DINEFLOW_API_URL` to the HTTPS API origin, `DINEFLOW_PRINTER_TOKEN` to the issued credential and `PRINTER_HOST` to the local printer address. Set `PRINTER_PORT` if the printer uses a port other than 9100. Start the process with `node printer-bridge/agent.mjs`. Run it under the venue's process supervisor for unattended shifts.
 
-## Setup
+The agent pulls one committed ticket at a time, sends plain text to a network receipt printer, and acknowledges the job. A lost acknowledgement is retried. If the process dies after claiming a job, staff should check the physical printer before reprinting. A successful acknowledgement confirms socket delivery. Paper, character encoding and device compatibility require an on-site print test.
 
-```bash
-mkdir printer-bridge && cd printer-bridge
-npm init -y
-npm install express node-thermal-printer
-```
+Issuing a new credential immediately invalidates the old one. Revoke the credential in venue settings to disconnect a retired agent. The API never needs a connection into the venue network.
 
-## `index.js`
+## Webhook egress
 
-```js
-const express = require('express');
-const { printer: ThermalPrinter, types } = require('node-thermal-printer');
-
-const app = express();
-app.use(express.json());
-
-const printer = new ThermalPrinter({
-  type: types.EPSON, // or STAR, depending on your printer
-  interface: 'tcp://192.168.1.100:9100', // your printer's actual IP
-});
-
-app.post('/', async (req, res) => {
-  const { orderNumber, table, items } = req.body;
-  printer.alignCenter();
-  printer.bold(true);
-  printer.println(`ORDER #${orderNumber}`);
-  printer.bold(false);
-  printer.println(table);
-  printer.drawLine();
-  printer.alignLeft();
-  for (const item of items) {
-    printer.println(`${item.quantity}x ${item.name}`);
-    if (item.modifiers.length) printer.println(`  ${item.modifiers.join(', ')}`);
-    if (item.note) printer.println(`  ** ${item.note}`);
-  }
-  printer.cut();
-
-  try {
-    await printer.execute();
-    res.json({ ok: true });
-  } catch (err) {
-    res.status(500).json({ ok: false, error: err.message });
-  }
-});
-
-app.listen(9100 + 1000, () => console.log('Printer bridge listening on :10100'));
-```
-
-Run it (`node index.js`) on a machine on the same network as the printer, then set that machine's local IP + port as
-`printerBridgeUrl` in the venue's Settings page (e.g. `http://192.168.1.50:10100`).
+The API operator configures `WEBHOOK_DESTINATIONS_JSON` as a JSON object mapping each approved HTTPS hostname to its public IPv4 address. Update the pin when the provider changes addresses. Limit deployment egress to those addresses on TCP 443. The client validates the hostname with TLS and uses the pinned address for the connection. Missing configuration disables delivery. Run a delivery test against the approved provider after deployment.

@@ -1,3 +1,4 @@
+import {webhookDestination} from '../notifications/providers/webhook-destination';
 import {ConflictException, Injectable, NotFoundException} from '@nestjs/common';
 import {PrismaService} from '../prisma/prisma.service';
 import {CreateVenueDto} from './dto/create-venue.dto';
@@ -71,6 +72,7 @@ export class VenuesService {
     }
 
     async updateSettings(venueId: string, dto: { staffAlertWebhookUrl?: string; lateOrderThresholdMinutes?: number }) {
+        if (dto.staffAlertWebhookUrl) webhookDestination(dto.staffAlertWebhookUrl);
         return this.prisma.venue.update({where: {id: venueId}, data: dto});
     }
 

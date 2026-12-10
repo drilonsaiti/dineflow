@@ -26,7 +26,6 @@ test('competing guest checkouts consume one snapshot and preserve a later round'
         await add();
         const [line] = await cart.list(table.token, visit.sessionToken);
         const submit = {...common, checkoutKey: randomUUID(), cartVersion: line.cartVersion};
-        service.printer = {printOrderTicket: async () => {}};
         const first = await service.placeOrder(submit);
         await add();
         assert.equal((await service.placeOrder(submit)).id, first.id);

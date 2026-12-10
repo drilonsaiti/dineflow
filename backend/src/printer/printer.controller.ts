@@ -1,0 +1,37 @@
+import {Body, Controller, Delete, Headers, Param, ParseUUIDPipe, Post, UseGuards} from '@nestjs/common';
+import {VenueRole} from '@prisma/client';
+import {IsIn} from 'class-validator';
+import {Public} from '../auth/public.decorator';
+import {CurrentVenue} from '../common/current-user.decorator';
+import {Roles} from '../common/roles.decorator';
+import {VenueScopeGuard} from '../common/venue-scope.guard';
+import {PrinterService} from './printer.service';
+
+class PrintResult {
+    @IsIn(['PRINTED', 'FAILED']) status!: 'PRINTED' | 'FAILED';
+}
+
+@Controller()
+export class PrinterController {
+    constructor(private readonly printer: PrinterService) {}
+
+    @Post('venues/:venueId/printer-agent')
+    @UseGuards(VenueScopeGuard)
+    @Roles(VenueRole.OWNER, VenueRole.MANAGER)
+    rotate(@CurrentVenue() venue: {venueId: string}) { return this.printer.rotate(venue.venueId); }
+
+    @Delete('venues/:venueId/printer-agent')
+    @UseGuards(VenueScopeGuard)
+    @Roles(VenueRole.OWNER, VenueRole.MANAGER)
+    revoke(@CurrentVenue() venue: {venueId: string}) { return this.printer.revoke(venue.venueId); }
+
+    @Public()
+    @Post('printer-agent/claim')
+    async claim(@Headers('x-printer-token') token: string) { return {job: await this.printer.claim(token)}; }
+
+    @Public()
+    @Post('printer-agent/jobs/:id/result')
+    complete(@Headers('x-printer-token') token: string, @Param('id', ParseUUIDPipe) id: string, @Body() body: PrintResult) {
+        return this.printer.complete(token, id, body.status);
+    }
+}

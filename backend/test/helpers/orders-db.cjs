@@ -1,3 +1,4 @@
+const {PrinterService} = require('../../src/printer/printer.service');
 const {randomUUID} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const assert = require('node:assert/strict');
@@ -25,7 +26,7 @@ exports.withOrders = async function withOrders(run) {
         }});
         const events = [];
         const service = new OrdersService(db, {emitOrderEvent: (...args) => events.push(args)}, new TablesService(db),
-            undefined, {invalidatePublicMenuCache: async () => {}});
+            undefined, {invalidatePublicMenuCache: async () => {}}, new PrinterService(db));
         const line = {menuItemId: item.id, quantity: 1, modifiers: []};
         const place = (items = [line]) => service.placeOrderAsStaff(venue.id, {tableId: table.id, items, checkoutKey: randomUUID()}, cook.id);
         await run({db, venue, table, cook, item, events, service, line, place});

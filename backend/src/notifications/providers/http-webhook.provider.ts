@@ -1,32 +1,29 @@
-import {Injectable, Logger} from '@nestjs/common';
+import {Injectable} from '@nestjs/common';
+import {request} from 'node:https';
 import {WebhookProvider} from '../notification-provider.interface';
+import {webhookDestination} from './webhook-destination';
 
-/**
- * Unlike SMS, a generic webhook POST (Slack incoming webhook, Discord,
- * a venue's own endpoint) needs no third-party SDK or account to be
- * genuinely functional — so this one is implemented for real, not stubbed.
- * It's still structured behind the interface so a future Slack-specific
- * provider (richer block formatting, etc.) can replace it without touching
- * NotificationsService.
- */
 @Injectable()
 export class HttpWebhookProvider implements WebhookProvider {
-    private readonly logger = new Logger(HttpWebhookProvider.name);
-
-    async post(url: string, payload: unknown) {
+    async post(input: string, payload: unknown): Promise<{ok: boolean; detail?: string}> {
         try {
-            const res = await fetch(url, {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify(payload),
+            const {url, address} = webhookDestination(input);
+            const body = JSON.stringify(payload);
+            return await new Promise((resolve, reject) => {
+                const req = request({
+                    hostname: address, port: 443, servername: url.hostname, path: url.pathname + url.search,
+                    method: 'POST', agent: false, signal: AbortSignal.timeout(3000),
+                    headers: {Host: url.hostname, 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)},
+                }, res => {
+                    const code = res.statusCode ?? 0;
+                    res.destroy();
+                    resolve(code >= 200 && code < 300 ? {ok: true} : {ok: false, detail: `Webhook returned ${code}`});
+                });
+                req.once('error', reject);
+                req.end(body);
             });
-            if (!res.ok) {
-                return {ok: false, detail: `Webhook returned ${res.status}`};
-            }
-            return {ok: true};
-        } catch (err) {
-            this.logger.warn(`Webhook delivery failed: ${(err as Error).message}`);
-            return {ok: false, detail: (err as Error).message};
+        } catch {
+            return {ok: false, detail: 'Webhook destination unavailable or unapproved'};
         }
     }
 }

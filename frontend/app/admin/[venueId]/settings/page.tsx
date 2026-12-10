@@ -1,5 +1,7 @@
 'use client';
 
+import {api} from '@/lib/api';
+
 import {use, useEffect, useState} from 'react';
 import {
     useCreateCheckoutSession,
@@ -31,7 +33,8 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
     const [taxRatePercent, setTaxRatePercent] = useState('');
     const [taxInclusive, setTaxInclusive] = useState(true);
     const [autoPrintTickets, setAutoPrintTickets] = useState(false);
-    const [printerBridgeUrl, setPrinterBridgeUrl] = useState('');
+    const [printerCredential, setPrinterCredential] = useState('');
+    const [printerMessage, setPrinterMessage] = useState('');
     const [uploadingLogo, setUploadingLogo] = useState(false);
     const [latitude, setLatitude] = useState('');
     const [longitude, setLongitude] = useState('');
@@ -52,7 +55,6 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
         setTaxRatePercent(venue.taxRatePercent?.toString() ?? '');
         setTaxInclusive(venue.taxInclusive ?? true);
         setAutoPrintTickets(venue.autoPrintTickets ?? false);
-        setPrinterBridgeUrl(venue.printerBridgeUrl ?? '');
         setLatitude(venue.latitude?.toString() ?? '');
         setLongitude(venue.longitude?.toString() ?? '');
         setSupportedLanguages(venue.supportedLanguages ?? []);
@@ -96,7 +98,6 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                 taxRatePercent: taxRatePercent ? Number(taxRatePercent) : undefined,
                 taxInclusive,
                 autoPrintTickets,
-                printerBridgeUrl: printerBridgeUrl || undefined,
                 latitude: latitude ? Number(latitude) : undefined,
                 longitude: longitude ? Number(longitude) : undefined,
                 supportedLanguages
@@ -265,16 +266,22 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                             Auto-open a print ticket for every new order
                         </label>
                         <div className="mt-3">
-                            <label className="block text-sm font-medium text-ink dark:text-white">
-                                ESC/POS bridge URL <span
-                                className="font-normal text-muted-soft">(advanced, optional)</span>
-                            </label>
-                            <input
-                                className="input mt-1"
-                                placeholder="http://192.168.1.50:10100"
-                                value={printerBridgeUrl}
-                                onChange={(e) => setPrinterBridgeUrl(e.target.value)}
-                            />
+                            <button type="button" className="min-h-11 underline" onClick={async () => {
+                                try {
+                                    const result = await api.post<{token: string}>(`/venues/${venueId}/printer-agent`);
+                                    setPrinterCredential(result.token);
+                                    setPrinterMessage('Copy this credential into the local printer agent.');
+                                } catch { setPrinterMessage('Could not issue a printer credential.'); }
+                            }}>Issue printer credential</button>
+                            <button type="button" className="ml-4 min-h-11 underline" onClick={async () => {
+                                try {
+                                    await api.delete(`/venues/${venueId}/printer-agent`);
+                                    setPrinterCredential('');
+                                    setPrinterMessage('Printer agent disconnected.');
+                                } catch { setPrinterMessage('Could not disconnect the printer agent.'); }
+                            }}>Disconnect agent</button>
+                            <p role="status">{printerMessage}</p>
+                            {printerCredential && <input className="input" aria-label="Printer agent credential" readOnly value={printerCredential}/>}
                         </div>
                     </div>
 

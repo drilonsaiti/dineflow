@@ -66,7 +66,7 @@ export class NotificationsService {
             orderId,
             'STAFF_ORDER_LATE',
             'WEBHOOK',
-            venue.staffAlertWebhookUrl,
+            'venue-webhook',
             result.ok ? 'sent' : 'failed',
             result.detail,
         );
@@ -103,7 +103,7 @@ export class NotificationsService {
             requestId,
             'STAFF_ORDER_LATE',
             'WEBHOOK',
-            venue.staffAlertWebhookUrl,
+            'venue-webhook',
             result.ok ? 'sent' : 'failed',
             result.detail,
         );

@@ -57,9 +57,7 @@ export class UpdateVenueSettingsDto {
     @IsBoolean()
     autoPrintTickets?: boolean;
 
-    @IsOptional()
-    @IsUrl({ require_tld: false }) // local network addresses like http://192.168.1.50:10100 have no TLD — a normal @IsUrl() would reject them
-    printerBridgeUrl?: string;
+
 
     @IsOptional()
     @IsNumber()
