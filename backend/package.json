@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "test": "node --require ts-node/register/transpile-only --test test/*.test.cjs",
     "build": "nest build",
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",

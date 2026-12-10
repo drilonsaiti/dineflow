@@ -19,7 +19,7 @@ export function useStaff(venueId: string) {
 export function useInviteStaff(venueId: string) {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (data: { email: string; role: string; pin: string }) =>
+        mutationFn: (data: { email: string; role: string }) =>
             api.post(`/venues/${venueId}/staff/invite`, data),
         onSuccess: () => queryClient.invalidateQueries({queryKey: queryKeys.staff(venueId)}),
     });

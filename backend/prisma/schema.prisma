@@ -20,6 +20,7 @@ datasource db {
 // to a stable user id.
 
 model User {
+  staffInvitations StaffInvitation[]
   id           String             @id @db.Uuid // Supabase auth.users.id
   email        String             @unique
   fullName     String?
@@ -76,6 +77,7 @@ enum SubscriptionStatus {
 }
 
 model Venue {
+  staffInvitations StaffInvitation[]
   id                        String             @id @default(uuid()) @db.Uuid
   slug                      String             @unique
   name                      String
@@ -538,4 +540,18 @@ model StaffLoginAttempt {
   success   Boolean
 
   @@index([email, createdAt])
+}
+
+model StaffInvitation {
+  id        String    @id @default(uuid()) @db.Uuid
+  venueId   String    @db.Uuid
+  inviterId String    @db.Uuid
+  email     String
+  role      VenueRole
+  expiresAt DateTime
+
+  venue     Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  inviter   User @relation(fields: [inviterId], references: [id], onDelete: Cascade)
+
+  @@index([venueId])
 }

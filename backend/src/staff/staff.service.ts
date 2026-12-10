@@ -1,9 +1,10 @@
-import {BadRequestException, Injectable} from '@nestjs/common';
+import {BadRequestException, ForbiddenException, GoneException, Injectable} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {createClient, SupabaseClient} from '@supabase/supabase-js';
 import {PrismaService} from '../prisma/prisma.service';
 import {InviteStaffDto} from './dto/invite-staff.dto';
 import {staffPinPassword} from './staff-pin';
+import {VenueRole} from '@prisma/client';
 import {randomUUID} from 'crypto';
 
 type StaffNotificationRow = {id: string; venueId: string; userId: string; kind: string; title: string; message: string; link: string | null; createdAt: Date; readAt: Date | null};
@@ -11,12 +12,14 @@ type StaffNotificationRow = {id: string; venueId: string; userId: string; kind: 
 @Injectable()
 export class StaffService {
     private readonly adminClient: SupabaseClient;
+    private readonly appUrl: string;
     private readonly pinSecret: string;
 
     constructor(
         private readonly prisma: PrismaService,
         config: ConfigService,
     ) {
+        this.appUrl = config.get('PUBLIC_APP_URL') ?? 'http://localhost:3000';
         this.pinSecret = config.getOrThrow('SUPABASE_SERVICE_ROLE_KEY');
         // service_role key — same one StorageService already uses — required for
         // the admin.inviteUserByEmail / admin.listUsers calls below. Never sent
@@ -120,55 +123,52 @@ export class StaffService {
         });
     }
 
-    /** Invites by email via Supabase's admin API — creates the auth user if
-     * they don't exist yet and sends them a magic-link-style invite email,
-     * then grants venue membership immediately so clicking the link drops
-     * them straight into the venue rather than a separate "accept" step. */
-    async invite(venueId: string, dto: InviteStaffDto) {
+    private checkInviteRole(actorRole: VenueRole, role: VenueRole) {
+        if (role === 'OWNER' || (actorRole !== 'OWNER' && (actorRole !== 'MANAGER' || role === 'MANAGER'))) {
+            throw new ForbiddenException('You cannot grant that role.');
+        }
+    }
+
+    async invite(venueId: string, dto: InviteStaffDto, inviterId: string, actorRole: VenueRole) {
+        this.checkInviteRole(actorRole, dto.role);
         const email = dto.email.trim().toLowerCase();
-        const venue = await this.prisma.venue.findUniqueOrThrow({where: {id: venueId}});
-        const currentCount = await this.prisma.venueMembership.count({where: {venueId}});
-        if (currentCount >= venue.maxStaff) {
-            throw new BadRequestException(
-                `Your plan (${venue.plan}) allows up to ${venue.maxStaff} staff members. Upgrade to add more.`,
-            );
-        }
-
-        // Look up first — inviteUserByEmail errors if the email already has an
-        // account (e.g. they're staff at another venue on this platform).
-        const {data: existing} = await this.adminClient.auth.admin.listUsers();
-        const found = existing.users.find((u) => u.email?.trim().toLowerCase() === email);
-
-        let userId: string;
-        if (found) {
-            // Reset the internal Supabase password so the owner's freshly-set
-            // PIN is always the one that works, even for an existing account.
-            const {error} = await this.adminClient.auth.admin.updateUserById(found.id, {password: staffPinPassword(email, dto.pin, this.pinSecret)});
-            if (error) throw new BadRequestException(error.message);
-            userId = found.id;
-        } else {
-            const {data, error} = await this.adminClient.auth.admin.createUser({
-                email,
-                password: staffPinPassword(email, dto.pin, this.pinSecret),
-                email_confirm: true, // skip the confirmation-email step entirely — owner is vouching for this person directly
-            });
-            if (error || !data.user) throw new BadRequestException(error?.message ?? 'Could not create account');
-            userId = data.user.id;
-        }
-
-        await this.prisma.user.upsert({
-            where: {id: userId},
-            update: {email},
-            create: {id: userId, email},
+        const invitation = await this.prisma.staffInvitation.create({
+            data: {venueId, email, role: dto.role, inviterId, expiresAt: new Date(Date.now() + 86400000)},
         });
+        const {error} = await this.adminClient.auth.signInWithOtp({
+            email, options: {emailRedirectTo: new URL(`/staff-invite/${invitation.id}`, this.appUrl).href},
+        });
+        if (error) {
+            await this.prisma.staffInvitation.deleteMany({where: {id: invitation.id}});
+            throw new BadRequestException('Unable to send the invitation email.');
+        }
+        return {sent: true};
+    }
 
-        return this.prisma.withVenueScope(venueId, (tx) =>
-            tx.venueMembership.upsert({
-                where: {userId_venueId: {userId, venueId}},
-                update: {role: dto.role},
-                create: {userId, venueId, role: dto.role},
-            }),
-        );
+    async acceptInvite(id: string, userId: string, email: string, pin: string) {
+        const normalizedEmail = email.trim().toLowerCase();
+        return this.prisma.$transaction(async tx => {
+            const invite = await tx.staffInvitation.findFirst({where: {id, email: normalizedEmail, expiresAt: {gt: new Date()}}});
+            if (!invite) throw new GoneException('Invitation expired or belongs to a different account.');
+            await tx.$queryRaw`SELECT id FROM "Venue" WHERE id = ${invite.venueId}::uuid FOR UPDATE`;
+            const consumed = await tx.staffInvitation.deleteMany({where: {id, expiresAt: {gt: new Date()}}});
+            if (!consumed.count) throw new GoneException('Invitation already used.');
+            const inviter = await tx.venueMembership.findUnique({where: {userId_venueId: {userId: invite.inviterId, venueId: invite.venueId}}});
+            if (!inviter) throw new ForbiddenException();
+            this.checkInviteRole(inviter.role, invite.role);
+            const existing = await tx.venueMembership.findUnique({where: {userId_venueId: {userId, venueId: invite.venueId}}});
+            if (existing) throw new BadRequestException('Already a member of this venue.');
+            const venue = await tx.venue.findUniqueOrThrow({where: {id: invite.venueId}});
+            if (await tx.venueMembership.count({where: {venueId: venue.id}}) >= venue.maxStaff) {
+                throw new BadRequestException('This venue has reached its staff limit.');
+            }
+            await tx.venueMembership.create({data: {userId, venueId: venue.id, role: invite.role}});
+            const {error} = await this.adminClient.auth.admin.updateUserById(userId, {
+                password: staffPinPassword(normalizedEmail, pin, this.pinSecret),
+            });
+            if (error) throw new BadRequestException('Could not set your PIN.');
+            return {venueId: venue.id};
+        });
     }
 
     async remove(venueId: string, membershipUserId: string, requestingUserId: string) {

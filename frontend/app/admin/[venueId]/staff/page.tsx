@@ -18,7 +18,6 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
     const showToast = useToast();
 
     const [email, setEmail] = useState('');
-    const [pin, setPin] = useState('');
     const [role, setRole] = useState('STAFF');
     const [error, setError] = useState<string | null>(null);
     const [pendingRemove, setPendingRemove] = useState<{ id: string; label: string } | null>(null);
@@ -26,9 +25,8 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
         e.preventDefault();
         setError(null);
         try {
-            await inviteMutation.mutateAsync({email, role, pin});
+            await inviteMutation.mutateAsync({email, role});
             setEmail('');
-            setPin('');
             showToast('Invite sent', 'success');
         } catch (err: any) {
             setError(err.message);
@@ -50,9 +48,7 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
                 <header><p className="text-sm font-medium text-muted">Your team</p><h1 className="mt-1 text-3xl">Staff</h1><p className="mt-1 text-sm text-muted">Give your team secure access to the service tools they need.</p></header>
 
                 <p className="max-w-2xl text-sm text-muted">
-                    Pick a PIN and tell the employee directly (in person, by text) — this is what they'll use to sign in
-                    at{' '}
-                    <code>/staff-login</code>.
+                    Employees receive an email link to accept the invitation and choose their own PIN.
                 </p>
 
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(300px,.8fr)_minmax(0,1.2fr)]">
@@ -62,20 +58,6 @@ export default function StaffPage({params}: { params: Promise<{ venueId: string 
                         <label className="block text-xs font-medium text-muted">Email</label>
                         <input type="email" required className="input mt-1" value={email}
                                onChange={(e) => setEmail(e.target.value)} placeholder="waiter@venue.com"/>
-                    </div>
-                    <div className="w-full">
-                        <label className="block text-xs font-medium text-muted">PIN (4-6 digits)</label>
-                        <input
-                            inputMode="numeric"
-                            required
-                            minLength={4}
-                            maxLength={6}
-                            pattern="[0-9]{4,6}"
-                            className="input mt-1 w-28 text-center tracking-widest"
-                            value={pin}
-                            onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-                            placeholder="1234"
-                        />
                     </div>
                     <div>
                         <label className="block text-xs font-medium text-muted">Role</label>

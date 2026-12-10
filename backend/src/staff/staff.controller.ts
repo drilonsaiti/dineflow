@@ -21,8 +21,8 @@ export class StaffController {
 
     @Post('invite')
     @Roles(VenueRole.OWNER, VenueRole.MANAGER)
-    invite(@CurrentVenue() scope: { venueId: string }, @Body() dto: InviteStaffDto) {
-        return this.staffService.invite(scope.venueId, dto);
+    invite(@CurrentVenue() scope: { venueId: string; role: VenueRole }, @Body() dto: InviteStaffDto, @CurrentUser() user: AuthenticatedUser) {
+        return this.staffService.invite(scope.venueId, dto, user.id, scope.role);
     }
 
     @Delete(':userId')
