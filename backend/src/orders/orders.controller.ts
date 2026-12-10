@@ -6,7 +6,7 @@ import {VenueScopeGuard} from '../common/venue-scope.guard';
 import {CurrentUser, CurrentVenue} from '../common/current-user.decorator';
 import {AuthenticatedUser} from '../auth/supabase-jwt.strategy';
 import {OrderStatus, VenueRole} from '@prisma/client';
-import {IsIn, IsInt, Min} from 'class-validator';
+import {IsBoolean, IsIn, IsInt, Min} from 'class-validator';
 import {Throttle} from '@nestjs/throttler';
 import {SubmitFeedbackDto} from "./submit-feedback.dto";
 import {Roles} from "../common/roles.decorator";
@@ -19,6 +19,11 @@ class AdvanceStatusDto {
     @IsInt()
     @Min(0)
     expectedVersion!: number;
+}
+
+class CompleteItemDto {
+    @IsBoolean() done!: boolean;
+    @IsInt() @Min(0) expectedVersion!: number;
 }
 
 @Controller()
@@ -58,6 +63,13 @@ export class OrdersController {
         @Query('skip') skip?: string,
     ) {
         return this.ordersService.listForVenue(scope.venueId, station, take === undefined ? undefined : Number(take) || 100, Math.max(0, Number(skip) || 0));
+    }
+
+    @Patch('venues/:venueId/orders/:orderId/items/:itemId')
+    @UseGuards(VenueScopeGuard)
+    complete(@CurrentVenue() scope: {venueId:string;role:string}, @Param('orderId') id: string,
+        @Param('itemId') itemId: string, @Body() dto: CompleteItemDto, @CurrentUser() user: AuthenticatedUser) {
+        return this.ordersService.setItemDone(scope.venueId,id,itemId,dto.done,dto.expectedVersion,user.id,scope.role);
     }
 
     @Patch('venues/:venueId/orders/:orderId/status')

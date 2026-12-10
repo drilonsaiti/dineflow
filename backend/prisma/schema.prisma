@@ -366,6 +366,7 @@ model Order {
 }
 
 model OrderItem {
+  completedAt DateTime?
   itemName String?
   stationName String?
   id             String  @id @default(uuid()) @db.Uuid

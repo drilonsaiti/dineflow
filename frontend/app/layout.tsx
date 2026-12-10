@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./kds.css";
 import type {ReactNode} from "react";
 import {ThemeProvider} from "@/components/ThemeProvider";
 import {ToastProvider} from "@/components/ui/Toast";

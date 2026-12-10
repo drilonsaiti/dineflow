@@ -1,34 +1,47 @@
 'use client';
 
+import {OrderCard,TicketClock} from '@/components/OrderCard';
+import {useTicketActions} from '@/hooks/useTicketActions';
+import {useServiceClock} from '@/hooks/useServiceClock';
 import {StaffPairingCode} from '@/components/VisitPairing';
 
-import {use, useState} from 'react';
+import {use, useState, useEffect} from 'react';
 import {ArrowUpRight, Check, Users, X} from 'lucide-react';
+import {subscribeQueue} from '@/lib/queue-sync';
+import {acquireSocket,joinVenueRoom} from '@/lib/socket';
 import {useTables} from '@/hooks/useTables';
 import {useOrders, useOrdersForTable} from '@/hooks/useOrders';
 import {useClaimTable, useReleaseTable, useTableAssignments} from '@/hooks/useTableAssignments';
 import {useCurrentUserId} from '@/hooks/useCurrentUser';
-import {useVenueCurrency} from '@/hooks/useVenueCurrency';
-import {formatCents} from '@/lib/money';
-import {formatElapsed} from '@/lib/elapsed';
 import {Checkbox} from '@/components/ui/Checkbox';
 import {Dialog, DialogContent, DialogTitle} from '@/components/ui/Dialog';
 
 export default function TablesLivePage({params}: { params: Promise<{ venueId: string }> }) {
     const {venueId} = use(params);
-    const currency = useVenueCurrency(venueId);
+    const clock = useServiceClock(venueId);
+    const actions = useTicketActions(venueId);
     const currentUserId = useCurrentUserId();
 
     const {data: allTables = []} = useTables(venueId);
     const tables = allTables.filter((t) => t.isActive);
-    const {data: activeOrders = []} = useOrders(venueId); // React Query polls/refetches automatically per its default staleTime — no manual setInterval needed
+    const {data: activeOrders = [], refetch: readActive} = useOrders(venueId); // React Query polls/refetches automatically per its default staleTime — no manual setInterval needed
     const {data: assignments = []} = useTableAssignments(venueId);
     const claimMutation = useClaimTable(venueId);
     const releaseMutation = useReleaseTable(venueId);
 
     const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+    const [live,setLive]=useState(false);
     const [myTablesOnly, setMyTablesOnly] = useState(false);
-    const {data: tableOrders = []} = useOrdersForTable(venueId, selectedTableId);
+    const {data: tableOrders = [], refetch: readTable, isPending: loadingTable, isError: failedTable} = useOrdersForTable(venueId, selectedTableId);
+
+    useEffect(() => {
+        const {socket,release}=acquireSocket();
+        const stop=subscribeQueue(socket,{venueId},()=>joinVenueRoom(venueId),async()=>{
+            const reads=await Promise.all(selectedTableId ? [readActive(),readTable()] : [readActive()]);
+            return {isSuccess:reads.every(result=>result.isSuccess)};
+        },setLive,()=>{});
+        return ()=>{stop();release();};
+    },[venueId,selectedTableId,readActive,readTable]);
 
     const activeCountByTable = activeOrders.reduce<Record<string, number>>((acc, o: any) => {
         acc[o.tableId] = (acc[o.tableId] ?? 0) + 1;
@@ -103,31 +116,13 @@ export default function TablesLivePage({params}: { params: Promise<{ venueId: st
                     </div>
 
                     <div className="mt-4 space-y-4">
-                        {tableOrders.length === 0 &&
+                        {!live && !loadingTable && <p role="status">Live connection unavailable. Checking for updates.</p>}
+                        {loadingTable && <p role="status">Loading tickets…</p>}
+                        {failedTable && <p role="alert">Could not refresh tickets.</p>}
+                        {!loadingTable && !failedTable && tableOrders.length === 0 &&
                             <p className="text-sm text-muted-soft">No orders yet for this table.</p>}
-                        {tableOrders.map((order: any) => (
-                            <div key={order.id} className="card !p-3">
-                                <div className="flex items-center justify-between">
-                                    <span
-                                        className="font-semibold text-ink dark:text-white">#{order.dailyNumber} · {order.status}</span>
-                                    <span className="text-xs text-muted-soft">{formatElapsed(order.createdAt)}</span>
-                                </div>
-                                {order.customerName && <p className="text-sm text-muted">{order.customerName}</p>}
-                                <ul className="mt-2 space-y-1 text-sm text-ink dark:text-gray-100">
-                                    {order.items.map((item: any) => (
-                                        <li key={item.id}>
-                                            {item.quantity}× {item.itemName ?? item.menuItem.name}
-                                            {item.modifiers.length > 0 && (
-                                                <span
-                                                    className="text-muted"> ({item.modifiers.map((m: any) => m.optionName ?? m.modifierOption?.name).filter(Boolean).join(', ')})</span>
-                                            )}
-                                            {item.note && <div className="text-xs text-warning">Note: {item.note}</div>}
-                                        </li>
-                                    ))}
-                                </ul>
-                                <p className="mt-2 text-right text-sm font-semibold text-ink dark:text-white">{formatCents(order.totalCents, currency)}</p>
-                            </div>
-                        ))}
+                        {actions.error && <p role="alert">{actions.error}</p>}
+                        <TicketClock.Provider value={clock}>{tableOrders.map(order => <OrderCard key={order.id} venueId={venueId} actions={actions} order={order}/>)}</TicketClock.Provider>
                     </div>
                 </DialogContent>
             </Dialog>

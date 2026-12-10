@@ -1,5 +1,16 @@
 type Room = {venueId: string; station?: string};
 export type OrderNotice = {venueId: string; id: string; version: number; status: string; tableId: string};
+const statuses = new Set(['RECEIVED','VIEWED','PREPARING','READY','SERVED','CANCELLED']);
+
+function isOrderNotice(value: unknown): value is OrderNotice {
+    if (!value || typeof value !== 'object') return false;
+    const notice = value as Partial<OrderNotice>;
+    return typeof notice.venueId === 'string' && typeof notice.id === 'string' && notice.id.length > 0
+        && typeof notice.tableId === 'string' && notice.tableId.length > 0
+        && typeof notice.status === 'string' && statuses.has(notice.status)
+        && typeof notice.version === 'number' && Number.isSafeInteger(notice.version) && notice.version >= 0;
+}
+
 interface Connection {
     connected: boolean;
     on(event: string, listener: (...args: any[]) => void): unknown;
@@ -51,8 +62,8 @@ export function subscribeQueue(socket: Connection, room: Room, join: () => Promi
         joined = true;
         void reconcile();
     }
-    function receive(event: string, notice: OrderNotice) {
-        if (!joined || notice?.venueId !== room.venueId || typeof notice.id !== 'string' || !Number.isInteger(notice.version)) return;
+    function receive(event: string, notice: unknown) {
+        if (!joined || !isOrderNotice(notice) || notice.venueId !== room.venueId) return;
         void reconcile();
         const key = event + ':' + notice.id + ':' + notice.version;
         if (seen.has(key)) return;

@@ -144,10 +144,11 @@ export class OrdersService {
             tx.order.findMany({
                 where: { venueId, status: { notIn: [OrderStatus.SERVED, OrderStatus.CANCELLED] }, ...(station ? { items: { some: {stationName: station.toLowerCase()} } } : {}) },
                 include: {
+                    placedBy: {select: {fullName: true, email: true}},
                     items: {
                         where: station ? {stationName: station.toLowerCase()} : undefined,
                         include: {
-                            menuItem: {include: {category: true}},
+                            menuItem: {include: {category: true,tags:{include:{tag:true}}}},
                             modifiers: {include: {modifierOption: true}}
                         }
                     },
@@ -163,6 +164,39 @@ export class OrdersService {
                 skip,
             }),
         );
+    }
+
+    async setItemDone(venueId: string, orderId: string, itemId: string, done: boolean, expectedVersion: number, userId: string, role: string) {
+        const result = await this.prisma.withVenueScope(venueId, async tx => {
+            await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId}::uuid AND "venueId" = ${venueId}::uuid FOR UPDATE`;
+            const order = await tx.order.findFirst({where: {id: orderId, venueId}, include: {items: true}});
+            const item = order?.items.find(line => line.id === itemId);
+            if (!order || !item) throw new NotFoundException('Ticket item not found.');
+            if (!['OWNER','MANAGER'].includes(role) && (!['KITCHEN','BAR'].includes(role) || (item.stationName ?? 'kitchen').toUpperCase() !== role)) {
+                throw new ForbiddenException('Only your station can prepare this item.');
+            }
+            if (['SERVED','CANCELLED'].includes(order.status)) throw new ConflictException('Ticket is closed.');
+            const same = Boolean(item.completedAt) === done;
+            if (same && [expectedVersion, expectedVersion + 1].includes(order.version)) return {order, changed: false};
+            if (order.version !== expectedVersion) throw new ConflictException('Ticket changed. Review it and try again.');
+            await tx.orderItem.update({where: {id: itemId}, data: {completedAt: done ? new Date() : null}});
+            const allDone = order.items.every(line => line.id === itemId ? done : Boolean(line.completedAt));
+            const path: OrderStatus[] = [];
+            if (order.status === 'RECEIVED') path.push('VIEWED');
+            if (order.status !== 'PREPARING' && order.status !== 'READY') path.push('PREPARING');
+            if (allDone && order.status !== 'READY') path.push('READY');
+            if (!allDone && order.status === 'READY') path.push('PREPARING');
+            let status = order.status;
+            for (const next of path) {
+                assertValidTransition(status,next);
+                await tx.orderStatusEvent.create({data:{orderId, status:next, changedByUserId:userId}});
+                status = next;
+            }
+            const updated = await tx.order.update({where:{id:orderId},data:{status,version:{increment:1}}});
+            return {order:updated,changed:true};
+        });
+        if (result.changed) this.gateway.emitOrderEvent(venueId,'order_updated',result.order);
+        return {id:orderId,version:result.order.version,status:result.order.status};
     }
 
     async advanceStatus(
@@ -202,6 +236,9 @@ export class OrdersService {
                 throw new BadRequestException((e as Error).message);
             }
 
+            if ((toStatus === 'READY' || toStatus === 'SERVED') && await tx.orderItem.count({where:{orderId,completedAt:null}})) {
+                throw new ConflictException('Complete every item before dispatch.');
+            }
             const updated = await tx.order.update({
                 where: {id: orderId},
                 data: {status: toStatus, version: {increment: 1}, statusEvents: {create: {status: toStatus, changedByUserId: staffUserId}}},
@@ -236,7 +273,8 @@ export class OrdersService {
             tx.order.findMany({
                 where: {venueId, tableId},
                 include: {
-                    items: {include: {menuItem: true, modifiers: {include: {modifierOption: true}}}},
+                    table: {select:{label:true}}, placedBy: {select:{fullName:true,email:true}},
+                    items: {include: {menuItem: {include:{tags:{include:{tag:true}}}}, modifiers: {include: {modifierOption: true}}}},
                     statusEvents: {
                         orderBy: {changedAt: 'desc'},
                         take: 1,

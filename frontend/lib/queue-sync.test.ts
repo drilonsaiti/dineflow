@@ -16,6 +16,9 @@ test('the board waits for room acknowledgement and reconciles events received du
     socket.emit('joined_venue', {venueId: 'v', station: 'Kitchen'});
     assert.equal(reads, 0);
     socket.emit('joined_venue', {venueId: 'v', station: 'Bar'});
+    socket.emit('order_updated', {venueId:'v',id:'ticket',version:0});
+    socket.emit('order_updated', {venueId:'v',id:'ticket',version:-1,status:'READY',tableId:'table'});
+    assert.equal(alerts, 0, 'invalid notices must not sound an alert');
     const event = {venueId: 'v', id: 'ticket', version: 2, status: 'READY', tableId: 'table'};
     socket.emit('order_updated', event);
     socket.emit('order_updated', event);

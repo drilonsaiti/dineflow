@@ -6,6 +6,7 @@ test('competing kitchen actions on one revision write exactly one history entry'
     withOrders(async ({db, place, venue, cook, service, events}) => {
         const order = await place();
         await db.order.update({where: {id: order.id}, data: {status: 'READY'}});
+        await db.orderItem.updateMany({where:{orderId:order.id},data:{completedAt:new Date()}});
         const change = status => service.advanceStatus(venue.id, order.id, status, cook.id, 'MANAGER', 0);
         const result = await Promise.allSettled([change('SERVED'), change('PREPARING')]);
         assert.equal(result.filter(response => response.status === 'fulfilled').length, 1);

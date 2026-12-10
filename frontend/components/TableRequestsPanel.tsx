@@ -26,12 +26,12 @@ export function TableRequestsPanel({venueId, soundOn = false}: {venueId: string;
     useEffect(() => {
         const {socket, release} = acquireSocket();
 
-        function handleCreated(req: any) {
+        function handleCreated() {
             onCreated();
             if (soundOn) playNotificationSound('table-request');
         }
 
-        function handleUpdated(req: any) {
+        function handleUpdated() {
             onUpdated();
         }
 
@@ -55,25 +55,25 @@ export function TableRequestsPanel({venueId, soundOn = false}: {venueId: string;
                     return (
                         <div
                             key={req.id}
-                            className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/15 px-3 py-1.5 text-sm text-ink dark:text-white"
+                            className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/15 px-3 py-1.5 text-sm text-stone-900"
                         >
                             <span className="font-medium">{req.table.label}</span>
                             <span className="flex items-center gap-1.5">
-                                <Icon className="h-3.5 w-3.5 text-warning" aria-hidden/>
+                                <Icon className="h-3.5 w-3.5 text-amber-900" aria-hidden/>
                                 {text}
                             </span>
-                            <span className="text-warning">{formatElapsed(req.createdAt)}</span>
+                            <span className="text-amber-900">{formatElapsed(req.createdAt)}</span>
                             {req.status === 'PENDING' && (
                                 <button
                                     onClick={() => acknowledgeMutation.mutate(req.id)}
-                                    className="min-h-[32px] rounded bg-warning px-2 text-xs font-medium text-white"
+                                    className="min-h-11 rounded bg-amber-800 px-2 text-xs font-medium text-white"
                                 >
                                     Acknowledge
                                 </button>
                             )}
                             <button
                                 onClick={() => resolveMutation.mutate(req.id)}
-                                className="min-h-[32px] rounded border border-warning/50 px-2 text-xs text-ink dark:text-white"
+                                className="min-h-11 rounded border border-warning/50 px-2 text-xs text-stone-900"
                             >
                                 Resolve
                             </button>
