@@ -26,11 +26,12 @@ import {Checkbox} from '@/components/ui/Checkbox';
 import {TableRequestsPanel} from '@/components/TableRequestsPanel';
 import {OrderCard} from '@/components/OrderCard';
 import {useVenueCurrency} from '@/hooks/useVenueCurrency';
-import {useAutoPrintTickets} from '@/hooks/useVenueBasics';
+import {ScreenAwake} from '@/components/ScreenAwake';
+import {PrinterAttention} from '@/components/PrinterAttention';
 import {useMyMembership} from '@/hooks/useVenues';
 import {useTableAssignments} from '@/hooks/useTableAssignments';
 import {useCurrentUserId} from '@/hooks/useCurrentUser';
-import {playNotificationSound} from '@/lib/notification-sound';
+import {enableSound, playNotificationSound} from '@/lib/notification-sound';
 
 export interface StaffOrder {
     id: string;
@@ -96,7 +97,7 @@ export default function StaffDashboardPage({
 
     const [station, setStation] = useState<string>('');
     const [connected, setConnected] = useState(false);
-    const [soundOn, setSoundOn] = useState(true);
+    const [soundOn, setSoundOn] = useState(false);
     const [showAllColumns, setShowAllColumns] = useState(false);
 
     const {data: orders = [], refetch, isPending, isError} = useOrders(
@@ -110,7 +111,7 @@ export default function StaffDashboardPage({
     );
 
     const currency = useVenueCurrency(venueId);
-    const autoPrint = useAutoPrintTickets(venueId);
+    const [audioError, setAudioError] = useState(false);
     const {data: membership} = useMyMembership(venueId);
     const role = membership?.role ?? null;
 
@@ -122,8 +123,8 @@ export default function StaffDashboardPage({
         station || undefined,
     );
 
-    const alerts = useRef({soundOn, autoPrint, role, assignments, currentUserId});
-    alerts.current = {soundOn, autoPrint, role, assignments, currentUserId};
+    const alerts = useRef({soundOn, role, assignments, currentUserId});
+    alerts.current = {soundOn, role, assignments, currentUserId};
     useEffect(() => {
         const {socket, release} = acquireSocket();
         const unsubscribe = subscribeQueue(socket, {venueId, station}, () => joinVenueRoom(venueId, station || undefined),
@@ -131,7 +132,6 @@ export default function StaffDashboardPage({
                 const settings = alerts.current;
                 if (event === 'order_created') {
                     if (settings.soundOn) playNotificationSound('order');
-                    if (settings.autoPrint) window.open(`/admin/${venueId}/print-ticket/${notice.id}`, '_blank', 'width=320,height=600');
                 } else if (settings.soundOn && notice.status === 'READY' && (settings.role !== 'STAFF' ||
                     settings.assignments.some(a => a.tableId === notice.tableId && a.userId === settings.currentUserId))) {
                     playNotificationSound('ready');
@@ -284,9 +284,10 @@ export default function StaffDashboardPage({
                     </Select>
 
                     <button
-                        onClick={() =>
-                            setSoundOn((s) => !s)
-                        }
+                        onClick={async () => {
+                            if (soundOn) {setSoundOn(false); return;}
+                            try {await enableSound(); setSoundOn(true); setAudioError(false);} catch {setAudioError(true);}
+                        }}
                         className="btn-secondary !min-h-[36px] !px-3 text-xs sm:!min-h-[44px] sm:!px-5 sm:text-sm"
                     >
                         {soundOn
@@ -298,7 +299,10 @@ export default function StaffDashboardPage({
 
             {isPending && <p role="status">Loading tickets…</p>}
             {isError && <p role="alert">Ticket refresh failed. <button onClick={() => refetch()}>Retry</button></p>}
-            <TableRequestsPanel
+            {audioError && <p role="alert">Sound is blocked on this device.</p>}
+            <ScreenAwake/>
+            <PrinterAttention venueId={venueId}/>
+            <TableRequestsPanel soundOn={soundOn}
                 venueId={venueId}
             />
 

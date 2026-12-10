@@ -1,10 +1,14 @@
-// Generates a short beep using the Web Audio API instead of requiring a
-// static MP3 file — works everywhere immediately, no asset pipeline, and
-// can't 404. Two distinct tones so "new order" and "table request" are
-// audibly different without needing two separate audio files.
+let context: AudioContext | undefined;
+export async function enableSound() {
+    context ??= new AudioContext();
+    await context.resume();
+    playNotificationSound('order');
+}
+
 export function playNotificationSound(kind: 'order' | 'table-request' | 'ready') {
     try {
-        const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+        const ctx = context;
+        if (!ctx || ctx.state !== 'running') return;
         const oscillator = ctx.createOscillator();
         const gain = ctx.createGain();
         oscillator.connect(gain);

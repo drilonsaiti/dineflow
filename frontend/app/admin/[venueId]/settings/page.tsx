@@ -32,7 +32,6 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
     const [timezone, setTimezone] = useState('UTC');
     const [taxRatePercent, setTaxRatePercent] = useState('');
     const [taxInclusive, setTaxInclusive] = useState(true);
-    const [autoPrintTickets, setAutoPrintTickets] = useState(false);
     const [printerCredential, setPrinterCredential] = useState('');
     const [printerMessage, setPrinterMessage] = useState('');
     const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -54,7 +53,6 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
         setTimezone(venue.timezone ?? 'UTC');
         setTaxRatePercent(venue.taxRatePercent?.toString() ?? '');
         setTaxInclusive(venue.taxInclusive ?? true);
-        setAutoPrintTickets(venue.autoPrintTickets ?? false);
         setLatitude(venue.latitude?.toString() ?? '');
         setLongitude(venue.longitude?.toString() ?? '');
         setSupportedLanguages(venue.supportedLanguages ?? []);
@@ -97,7 +95,6 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
                 timezone,
                 taxRatePercent: taxRatePercent ? Number(taxRatePercent) : undefined,
                 taxInclusive,
-                autoPrintTickets,
                 latitude: latitude ? Number(latitude) : undefined,
                 longitude: longitude ? Number(longitude) : undefined,
                 supportedLanguages
@@ -259,12 +256,6 @@ export default function VenueSettingsPage({params}: { params: Promise<{ venueId:
 
                     <div className="border-t border-hairline pt-4 dark:border-gray-800">
                         <h3 className="text-sm font-semibold text-ink dark:text-white">Kitchen printing</h3>
-                        <label
-                            className="mt-2 flex cursor-pointer select-none items-center gap-2 text-sm text-ink dark:text-white">
-                            <Checkbox checked={autoPrintTickets}
-                                      onCheckedChange={(c) => setAutoPrintTickets(c === true)}/>
-                            Auto-open a print ticket for every new order
-                        </label>
                         <div className="mt-3">
                             <button type="button" className="min-h-11 underline" onClick={async () => {
                                 try {

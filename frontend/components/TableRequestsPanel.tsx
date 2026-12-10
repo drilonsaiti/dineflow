@@ -17,7 +17,7 @@ const LABELS: Record<string, { text: string; icon: typeof Hand }> = {
     REQUEST_BILL_CASH: {text: 'Wants to pay cash', icon: Banknote},
 };
 
-export function TableRequestsPanel({venueId}: { venueId: string }) {
+export function TableRequestsPanel({venueId, soundOn = false}: {venueId: string; soundOn?: boolean}) {
     const {data: requests = []} = useTableRequests(venueId);
     const acknowledgeMutation = useAcknowledgeTableRequest(venueId);
     const resolveMutation = useResolveTableRequest(venueId);
@@ -28,7 +28,7 @@ export function TableRequestsPanel({venueId}: { venueId: string }) {
 
         function handleCreated(req: any) {
             onCreated();
-            playNotificationSound('table-request');
+            if (soundOn) playNotificationSound('table-request');
         }
 
         function handleUpdated(req: any) {
@@ -43,7 +43,7 @@ export function TableRequestsPanel({venueId}: { venueId: string }) {
             release();
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [venueId]);
+    }, [venueId, soundOn]);
 
     if (requests.length === 0) return null;
 

@@ -1,4 +1,4 @@
-import {Body, Controller, Delete, Headers, Param, ParseUUIDPipe, Post, UseGuards} from '@nestjs/common';
+import {Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Post, UseGuards} from '@nestjs/common';
 import {VenueRole} from '@prisma/client';
 import {IsIn} from 'class-validator';
 import {Public} from '../auth/public.decorator';
@@ -24,6 +24,16 @@ export class PrinterController {
     @UseGuards(VenueScopeGuard)
     @Roles(VenueRole.OWNER, VenueRole.MANAGER)
     revoke(@CurrentVenue() venue: {venueId: string}) { return this.printer.revoke(venue.venueId); }
+
+    @Get('venues/:venueId/print-jobs/attention')
+    @UseGuards(VenueScopeGuard)
+    attention(@CurrentVenue() venue: {venueId: string}) { return this.printer.attention(venue.venueId); }
+
+    @Post('venues/:venueId/print-jobs/:id/retry')
+    @UseGuards(VenueScopeGuard)
+    retry(@CurrentVenue() venue: {venueId: string}, @Param('id', ParseUUIDPipe) id: string) {
+        return this.printer.retry(venue.venueId, id);
+    }
 
     @Public()
     @Post('printer-agent/claim')

@@ -49,6 +49,21 @@ export class PrinterService {
         });
     }
 
+    attention(venueId: string) {
+        return this.prisma.withVenueScope(venueId, tx => tx.printJob.findMany({
+            where: {venueId, OR: [{status: 'FAILED'}, {status: 'CLAIMED', updatedAt: {lt: new Date(Date.now() - 60000)}}]},
+            select: {id: true, status: true, order: {select: {dailyNumber: true}}}, orderBy: {createdAt: 'asc'},
+        }));
+    }
+
+    async retry(venueId: string, id: string) {
+        const result = await this.prisma.withVenueScope(venueId, tx => tx.printJob.updateMany({
+            where: {id, venueId, status: 'FAILED'}, data: {status: 'QUEUED'},
+        }));
+        if (!result.count) throw new ConflictException('Only a failed print job can be retried.');
+        return {queued: true};
+    }
+
     private hash(token: string) { return createHash('sha256').update(token).digest('hex'); }
 
     private asAgent<T>(token: string, work: (tx: PrismaClient, venueId: string) => Promise<T>) {
