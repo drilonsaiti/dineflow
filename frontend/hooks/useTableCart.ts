@@ -22,7 +22,7 @@ export interface SharedCartLine {
 export function useTableCart(tableToken: string) {
     return useQuery({
         queryKey: queryKeys.tableCart(tableToken),
-        queryFn: () => api.get<SharedCartLine[]>(`/public/table-cart/${tableToken}`),
+        queryFn: () => api.get<SharedCartLine[]>(`/public/table-cart/${tableToken}?session=${getSessionToken(tableToken) ?? ''}`),
         refetchInterval: 3000,
     });
 }

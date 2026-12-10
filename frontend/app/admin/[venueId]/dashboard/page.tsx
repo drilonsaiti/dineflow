@@ -46,6 +46,7 @@ export interface StaffOrder {
         | 'CANCELLED';
     createdAt: string;
     totalCents: number;
+    currency: string | null;
     customerName: string | null;
     customerLatitude: number | null;
     customerLongitude: number | null;

@@ -1,4 +1,5 @@
 import {BadRequestException, GoneException, Injectable, NotFoundException,} from '@nestjs/common';
+import {PrismaClient, TableSession} from '@prisma/client';
 import {ConfigService} from '@nestjs/config';
 import * as QRCode from 'qrcode';
 import archiver from 'archiver';
@@ -233,27 +234,22 @@ export class TablesService {
         return table;
     }
 
-    /** Returns the table's current active session, creating one if none
-     * exists (or the existing one has expired). Called every time the
-     * customer landing endpoint is hit — a legitimate diner scanning the
-     * physical QR always gets a valid session transparently; nothing here
-     * requires them to do anything differently. */
-    async getOrCreateSession(tableId: string, venueId: string) {
-        const existing = await this.prisma.tableSession.findFirst({
-            where: {tableId, status: 'ACTIVE'},
-        });
+    async getOrCreateSession(tableId: string, venueId: string, tx?: PrismaClient): Promise<TableSession> {
+        if (!tx) return this.prisma.withVenueScope(venueId, db => this.getOrCreateSession(tableId, venueId, db));
+        await this.lockTable(tx, tableId, venueId);
+        const existing = await tx.tableSession.findFirst({where: {venueId, tableId, status: 'ACTIVE'}});
 
         if (existing) {
             if (!existing.expiresAt || existing.expiresAt > new Date()) return existing;
             // Expired but never explicitly closed (e.g. nobody requested the
             // bill) — close it now so a stale session never lingers as "active".
-            await this.prisma.tableSession.update({
+            await tx.tableSession.update({
                 where: {id: existing.id},
                 data: {status: 'CLOSED', closedAt: new Date()},
             });
         }
 
-        return this.prisma.tableSession.create({
+        return tx.tableSession.create({
             data: {
                 venueId,
                 tableId,
@@ -262,44 +258,27 @@ export class TablesService {
         });
     }
 
-    /** The gate every cart/order/table-request write goes through. Throws a
-     * clear, friendly error (not a generic 403) if the session is missing,
-     * mismatched, closed, or expired — all of which mean "this link is no
-     * longer valid for ordering", the exact case this feature exists for. */
-    async assertSessionValid(tableId: string, sessionToken: string | undefined) {
-        if (!sessionToken) {
-            throw new GoneException('Your ordering session has expired. Please rescan the table QR code.');
-        }
-        const session = await this.prisma.tableSession.findUnique({where: {sessionToken}});
-        const expired = session?.expiresAt && session.expiresAt < new Date();
-        if (!session || session.tableId !== tableId || session.status !== 'ACTIVE' || expired) {
-            throw new GoneException('Your ordering session has expired. Please rescan the table QR code.');
-        }
+    async lockTable(tx: PrismaClient, tableId: string, venueId: string) {
+        const rows = await tx.$queryRaw<{id: string}[]>
+            `SELECT id FROM "Table" WHERE id = ${tableId}::uuid AND "venueId" = ${venueId}::uuid AND "isActive" FOR UPDATE`;
+        if (!rows.length) throw new GoneException('This table is no longer active.');
     }
 
-    /** Called when a table's bill is settled — ends the visit so any
-     * previously-shared link/screenshot for this table stops working from
-     * this point on, and the next diners get a brand-new session. */
-    async closeActiveSession(tableId: string) {
-        await this.prisma.tableSession.updateMany({
-            where: {tableId, status: 'ACTIVE'},
-            data: {status: 'CLOSED', closedAt: new Date()},
-        });
+    async requireVisit(tx: PrismaClient, tableId: string, venueId: string, token?: string, touch = false) {
+        await this.lockTable(tx, tableId, venueId);
+        if (!token) throw new GoneException('Ask staff to pair this device with your table.');
+        const visit = await tx.tableSession.findFirst({where: {
+            sessionToken: token, tableId, venueId, status: 'ACTIVE',
+            OR: [{expiresAt: null}, {expiresAt: {gt: new Date()}}],
+        }});
+        if (!visit) throw new GoneException('This visit has ended. Ask staff to pair this device.');
+        if (touch) await tx.tableSession.update({where: {id: visit.id}, data: {expiresAt: new Date(Date.now() + 4 * 3600000)}});
+        return visit;
     }
 
     private qrFilename(table: { label: string; area?: { name: string } | null }, ext: 'png' | 'svg'): string {
         const parts = [table.area?.name, table.label].filter(Boolean);
         const safe = parts.join('-').replace(/[^a-z0-9-_]+/gi, '_').toLowerCase();
         return `${safe || 'table'}.${ext}`;
-    }
-
-    /** Called on every successful cart/order/table-request write for a table
-     * — extends the session's expiry rather than letting a long dinner
-     * (>4h) get logged out mid-meal from a fixed creation-time deadline. */
-    async touchSession(sessionToken: string | undefined) {
-        await this.prisma.tableSession.updateMany({
-            where: { sessionToken, status: 'ACTIVE' },
-            data: { expiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000) },
-        });
     }
 }

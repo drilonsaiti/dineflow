@@ -21,89 +21,43 @@ export class TableRequestsService {
         tipPercent?: number,
     ) {
         const table = await this.tablesService.resolveByToken(tableToken);
-        await this.tablesService.assertSessionValid(table.id, sessionToken);
-
-        return this.prisma.withVenueScope(table.venueId, async (tx) => {
-            // Merge into an existing pending/acknowledged bill request for this
-            // table rather than spawning a duplicate — a second guest asking to
-            // split differently is updating the same bill, not requesting a
-            // second one.
-            if (type === 'REQUEST_BILL_CASH') {
-                const existing = await tx.tableRequest.findFirst({
-                    where: { tableId: table.id, type: 'REQUEST_BILL_CASH', status: { not: 'RESOLVED' } },
-                });
-                if (existing) {
-                    // Recompute from the live order total rather than reusing
-                    // existing.totalCentsAtRequest — that lets a later request also
-                    // pick up any items ordered between the first bill request and
-                    // this one, not just update guest count/tip on stale numbers.
-                    const startOfDay = new Date();
-                    startOfDay.setHours(0, 0, 0, 0);
-                    const agg = await tx.order.aggregate({
-                        where: { venueId: table.venueId, tableId: table.id, createdAt: { gte: startOfDay }, status: { not: 'CANCELLED' } },
-                        _sum: { totalCents: true },
-                    });
-                    const baseTotal = agg._sum.totalCents ?? 0;
-                    const effectiveTip = tipPercent ?? existing.tipPercentAtRequest ?? undefined;
-                    const totalCentsAtRequest = effectiveTip ? Math.round(baseTotal * (1 + effectiveTip / 100)) : baseTotal;
-                    const mergedGuestCount = guestCount ?? existing.guestCount ?? undefined;
-                    const perPersonCentsAtRequest = mergedGuestCount ? Math.round(totalCentsAtRequest / mergedGuestCount) : null;
-
-                    const updated = await tx.tableRequest.update({
-                        where: { id: existing.id },
-                        data: { guestCount: mergedGuestCount, totalCentsAtRequest, perPersonCentsAtRequest, tipPercentAtRequest: effectiveTip },
-                        include: { table: true },
-                    });
-                    this.gateway.emitTableRequestEvent(table.venueId, 'table_request_updated', updated);
-                    return updated;
-                }
-            }
-
+        const result = await this.prisma.withVenueScope(table.venueId, async (tx) => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken, true);
+            const existing = type === 'REQUEST_BILL_CASH' ? await tx.tableRequest.findFirst({
+                where: {venueId: table.venueId, sessionId: visit.id, type, status: {not: 'RESOLVED'}},
+            }) : null;
+            const guests = guestCount ?? existing?.guestCount;
+            const tip = tipPercent ?? existing?.tipPercentAtRequest;
             let totalCentsAtRequest: number | undefined;
-            let perPersonCentsAtRequest: number | undefined;
-
+            let shareCents: number[] = [];
             if (type === 'REQUEST_BILL_CASH') {
-                const startOfDay = new Date();
-                startOfDay.setHours(0, 0, 0, 0);
-                const agg = await tx.order.aggregate({
-                    where: {
-                        venueId: table.venueId,
-                        tableId: table.id,
-                        createdAt: {gte: startOfDay},
-                        status: {not: 'CANCELLED'}
-                    },
+                const totals = await tx.order.aggregate({
+                    where: {venueId: table.venueId, sessionId: visit.id, status: {not: 'CANCELLED'}},
                     _sum: {totalCents: true},
                 });
-                const baseTotal = agg._sum.totalCents ?? 0;
-                totalCentsAtRequest = tipPercent ? Math.round(baseTotal * (1 + tipPercent / 100)) : baseTotal;
-                if (guestCount) perPersonCentsAtRequest = Math.round(totalCentsAtRequest / guestCount);
+                totalCentsAtRequest = Math.round((totals._sum.totalCents ?? 0) * (100 + (tip ?? 0)) / 100);
+                if (guests) {
+                    const base = Math.floor(totalCentsAtRequest / guests);
+                    const remainder = totalCentsAtRequest % guests;
+                    shareCents = Array.from({length: guests}, (_, index) => base + Number(index < remainder));
+                }
             }
-
-            const request = await tx.tableRequest.create({
-                data: {
-                    venueId: table.venueId,
-                    tableId: table.id,
-                    type,
-                    guestCount,
-                    totalCentsAtRequest,
-                    perPersonCentsAtRequest,
-                    tipPercentAtRequest: tipPercent,
-                },
-                include: {table: true},
-            });
-            this.gateway.emitTableRequestEvent(table.venueId, 'table_request_created', request);
-            return request;
+            const data = {guestCount: guests, tipPercentAtRequest: tip, totalCentsAtRequest, shareCents,
+                perPersonCentsAtRequest: shareCents.length && shareCents[0] === shareCents[shareCents.length - 1] ? shareCents[0] : null};
+            const request = existing ? await tx.tableRequest.update({where: {id: existing.id}, data, include: {table: true}})
+                : await tx.tableRequest.create({data: {...data, venueId: table.venueId, tableId: table.id, sessionId: visit.id, type}, include: {table: true}});
+            return {request, existing};
         });
+        this.gateway.emitTableRequestEvent(table.venueId, result.existing ? 'table_request_updated' : 'table_request_created', result.request);
+        return result.request;
     }
 
-    /** Polled by every device at the table so everyone sees the same bill
-     * state — "already requested, splitting 3 ways" — regardless of which
-     * phone triggered it (section 6's real-time requirement). */
-    async getActiveForTable(tableToken: string) {
+    async getActiveForTable(tableToken: string, sessionToken: string) {
         const table = await this.tablesService.resolveByToken(tableToken);
-        return this.prisma.withVenueScope(table.venueId, (tx) =>
-            tx.tableRequest.findMany({where: {tableId: table.id, status: {not: 'RESOLVED'}}}),
-        );
+        return this.prisma.withVenueScope(table.venueId, async tx => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
+            return tx.tableRequest.findMany({where: {sessionId: visit.id, status: {not: 'RESOLVED'}}});
+        });
     }
 
     async listActive(venueId: string) {
@@ -136,16 +90,18 @@ export class TableRequestsService {
 
     async resolve(venueId: string, requestId: string) {
         const updated = await this.prisma.withVenueScope(venueId, async (tx) => {
+            await tx.$queryRaw`SELECT t.id FROM "Table" t JOIN "TableRequest" r ON r."tableId" = t.id
+                WHERE r.id = ${requestId}::uuid AND r."venueId" = ${venueId}::uuid AND t."venueId" = r."venueId" FOR UPDATE OF t`;
             const updated = await tx.tableRequest.update({
                 where: {id: requestId, venueId, status: {not: 'RESOLVED'}},
                 data: {status: 'RESOLVED', resolvedAt: new Date()},
                 include: {table: true},
             });
-            if (updated.type === 'REQUEST_BILL_CASH') {
+            if (updated.type === 'REQUEST_BILL_CASH' && updated.sessionId) {
                 // The visit is over — end the session so any link/screenshot from
                 // this sitting stops working, and the next diners get a fresh one.
                 await tx.tableSession.updateMany({
-                    where: {venueId, tableId: updated.tableId, status: 'ACTIVE'}, data: {status: 'CLOSED', closedAt: new Date()},
+                    where: {id: updated.sessionId, venueId, tableId: updated.tableId, status: 'ACTIVE'}, data: {status: 'CLOSED', closedAt: new Date()},
                 });
             }
             return updated;

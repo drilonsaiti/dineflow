@@ -1,4 +1,5 @@
-import {IsHexColor, IsOptional, IsString, Matches, MaxLength} from 'class-validator';
+import {SUPPORTED_CURRENCIES} from '../supported-currencies';
+import {IsIn, IsHexColor, IsOptional, IsString, Matches, MaxLength} from 'class-validator';
 
 export class CreateVenueDto {
     @IsString()
@@ -22,7 +23,7 @@ export class CreateVenueDto {
     brandColor?: string;
 
     @IsOptional()
-    @IsString()
+    @IsIn(SUPPORTED_CURRENCIES)
     currency?: string;
 
     @IsOptional()

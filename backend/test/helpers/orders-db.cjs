@@ -2,6 +2,7 @@ const {randomUUID} = require('node:crypto');
 const {execFileSync} = require('node:child_process');
 const assert = require('node:assert/strict');
 const {PrismaService} = require('../../src/prisma/prisma.service');
+const {TablesService} = require('../../src/tables/tables.service');
 const {OrdersService} = require('../../src/orders/orders.service');
 
 exports.withOrders = async function withOrders(run) {
@@ -23,7 +24,7 @@ exports.withOrders = async function withOrders(run) {
             venueId: venue.id, categoryId: category.id, name: 'Soup', priceCents: 200, stockCount: 1,
         }});
         const events = [];
-        const service = new OrdersService(db, {emitOrderEvent: (...args) => events.push(args)}, undefined,
+        const service = new OrdersService(db, {emitOrderEvent: (...args) => events.push(args)}, new TablesService(db),
             undefined, {invalidatePublicMenuCache: async () => {}});
         const line = {menuItemId: item.id, quantity: 1, modifiers: []};
         const place = (items = [line]) => service.placeOrderAsStaff(venue.id, {tableId: table.id, items}, cook.id);

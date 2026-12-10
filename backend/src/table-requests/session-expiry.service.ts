@@ -2,10 +2,7 @@ import {Injectable, Logger} from '@nestjs/common';
 import {Cron, CronExpression} from '@nestjs/schedule';
 import {PrismaService} from '../prisma/prisma.service';
 
-/** Backstop only — normal expiry happens naturally via
- * TablesService.assertSessionValid checking expiresAt on read, and via
- * closeActiveSession when a bill is resolved. This just keeps the DB tidy
- * by flipping status on rows nothing else got around to closing. */
+/** Close expired visit records between requests. */
 @Injectable()
 export class SessionExpiryService {
     private readonly logger = new Logger(SessionExpiryService.name);

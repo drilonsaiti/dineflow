@@ -1,3 +1,4 @@
+import {SUPPORTED_CURRENCIES} from '../supported-currencies';
 import {
     IsArray,
     IsBoolean,
@@ -26,7 +27,7 @@ export class UpdateVenueSettingsDto {
     brandColor?: string;
 
     @IsOptional()
-    @IsString()
+    @IsIn(SUPPORTED_CURRENCIES)
     currency?: string;
 
     @IsOptional()

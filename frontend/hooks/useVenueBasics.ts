@@ -12,6 +12,8 @@ interface VenueBasics {
     logoUrl: string | null;
     brandColor: string | null;
     currency: string;
+    taxRatePercent: number | null;
+    taxInclusive: boolean;
     timezone: string;
     plan: string;
     autoPrintTickets: boolean;

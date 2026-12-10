@@ -10,6 +10,7 @@ export class CreateTableRequestDto {
     @IsOptional()
     @IsInt()
     @Min(1)
+    @Max(200)
     guestCount?: number;
 
     @IsString()

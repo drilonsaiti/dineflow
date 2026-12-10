@@ -1,4 +1,4 @@
-import {Body, Controller, Get, Param, Patch, Post, UseGuards} from '@nestjs/common';
+import {Body, Controller, Get, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
 import {Throttle} from '@nestjs/throttler';
 import {TableRequestsService} from './table-requests.service';
 import {CreateTableRequestDto} from './dto/create-table-request.dto';
@@ -43,7 +43,7 @@ export class TableRequestsController {
 
     @Public()
     @Get('public/table-requests/:token/active')
-    getActive(@Param('token') token: string) {
-        return this.service.getActiveForTable(token);
+    getActive(@Param('token') token: string, @Query('session') session: string) {
+        return this.service.getActiveForTable(token, session);
     }
 }

@@ -52,9 +52,6 @@ export class OrdersService {
 
     async placeOrder(dto: PlaceOrderDto) {
         const table = await this.tablesService.resolveByToken(dto.tableToken);
-        await this.tablesService.assertSessionValid(table.id, dto.sessionToken);
-        this.tablesService.touchSession(dto.sessionToken).catch(() => {});
-
         const twoMinutesAgo = new Date(Date.now() - 2 * 60_000);
         const recentOrderCount = await this.prisma.order.count({
             where: { tableId: table.id, createdAt: { gte: twoMinutesAgo } },
@@ -73,7 +70,8 @@ export class OrdersService {
         }
 
         const result = await this.prisma.withVenueScope(table.venueId, async (tx) => {
-            const cartItems = await tx.tableCartItem.findMany({ where: { tableId: table.id } });
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, dto.sessionToken, true);
+            const cartItems = await tx.tableCartItem.findMany({ where: { tableId: table.id, sessionId: visit.id } });
             if (cartItems.length === 0) throw new BadRequestException('Your cart is empty.');
 
             const itemsInput = cartItems.map((c) => ({
@@ -89,9 +87,10 @@ export class OrdersService {
                 customerPhone: dto.customerPhone,
                 note: dto.note,
                 locationFlagged,
+                sessionId: visit.id,
             });
 
-            await tx.tableCartItem.deleteMany({ where: { tableId: table.id } });
+            await tx.tableCartItem.deleteMany({ where: { tableId: table.id, sessionId: visit.id } });
             return built;
         });
 
@@ -252,17 +251,13 @@ export class OrdersService {
 
     async getTableTab(tableToken: string, sessionToken: string) {
         const table = await this.tablesService.resolveByToken(tableToken);
-        await this.tablesService.assertSessionValid(table.id, sessionToken);
-
-        const startOfDay = new Date();
-        startOfDay.setHours(0, 0, 0, 0);
-
         return this.prisma.withVenueScope(table.venueId, async (tx) => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
             const orders = await tx.order.findMany({
                 where: {
                     venueId: table.venueId,
                     tableId: table.id,
-                    createdAt: {gte: startOfDay},
+                    sessionId: visit.id,
                     status: {not: 'CANCELLED'}
                 },
                 include: {items: {include: {menuItem: true, modifiers: {include: {modifierOption: true}}}}},
@@ -273,7 +268,15 @@ export class OrdersService {
             let grandTotalCents = 0;
 
             for (const order of orders) {
-                for (const item of order.items) {
+                const items = [...order.items].sort((a, b) => a.id.localeCompare(b.id));
+                const linesTotal = items.reduce((total, item) => total + item.lineTotalCents, 0);
+                let cumulative = 0;
+                let allocated = 0;
+                for (const item of items) {
+                    cumulative += item.lineTotalCents;
+                    const target = linesTotal ? Math.round(cumulative * order.totalCents / linesTotal) : 0;
+                    const payableCents = target - allocated;
+                    allocated = target;
                     const label = item.addedByLabel ?? 'Shared';
                     if (!byPerson.has(label)) byPerson.set(label, {label, items: [], totalCents: 0});
                     const bucket = byPerson.get(label)!;
@@ -281,11 +284,11 @@ export class OrdersService {
                         name: item.menuItem.name,
                         quantity: item.quantity,
                         note: item.note,
-                        lineTotalCents: item.lineTotalCents,
+                        lineTotalCents: payableCents,
                         modifiers: item.modifiers.map((m) => m.modifierOption.name),
                     });
-                    bucket.totalCents += item.lineTotalCents;
-                    grandTotalCents += item.lineTotalCents;
+                    bucket.totalCents += payableCents;
+                    grandTotalCents += payableCents;
                 }
             }
 
@@ -368,7 +371,9 @@ export class OrdersService {
             if (!table || table.venueId !== venueId) throw new NotFoundException('Table not found');
             if (!table.isActive) throw new BadRequestException('This table is not active.');
 
+            const visit = await this.tablesService.getOrCreateSession(table.id, venueId, tx);
             return this.buildAndCreateOrder(tx, venueId, table.id, dto.items, {
+                sessionId: visit.id,
                 customerName: dto.customerName,
                 note: dto.note,
                 placedByUserId: staffUserId,
@@ -390,6 +395,7 @@ export class OrdersService {
         tableId: string,
         itemsInput: { menuItemId: string; quantity: number; note?: string; modifiers: { modifierOptionId: string }[]; addedByLabel?: string }[],
         extras: {
+            sessionId: string;
             customerName?: string;
             customerPhone?: string;
             note?: string;
@@ -456,7 +462,7 @@ export class OrdersService {
             };
         });
 
-        const venueTax = await tx.venue.findUniqueOrThrow({ where: { id: venueId }, select: { taxRatePercent: true, taxInclusive: true } });
+        const venueTax = await tx.venue.findUniqueOrThrow({ where: { id: venueId }, select: { currency: true, taxRatePercent: true, taxInclusive: true } });
         let subtotalCents = totalCents;
         let taxCents = 0;
         if (venueTax.taxRatePercent != null) {
@@ -484,6 +490,8 @@ export class OrdersService {
                 venueId,
                 tableId,
                 dailyNumber: counterRow.lastValue,
+                sessionId: extras.sessionId,
+                currency: venueTax.currency,
                 customerName: extras.customerName,
                 customerPhone: extras.customerPhone,
                 note: extras.note,

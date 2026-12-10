@@ -419,17 +419,8 @@ export default function OrderTrackingPage({
                         <>
                             {t('billBroughtCash')}
 
-                            {requestResult.perPersonCentsAtRequest && (
-                                <>
-                                    {' '}
-                                    {t('splitEach', {
-                                        n: requestResult.guestCount,
-                                        amount: formatCents(
-                                            requestResult.perPersonCentsAtRequest,
-                                            currency,
-                                        ),
-                                    })}
-                                </>
+                            {requestResult.shareCents?.length > 0 && (
+                                <span className="block">{requestResult.shareCents.map((cents: number) => formatCents(cents, currency)).join(' + ')}</span>
                             )}
                         </>
                     )}

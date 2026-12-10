@@ -16,7 +16,7 @@ test('staff creation publishes the rich ticket only after the database commits',
     const prisma = {withVenueScope: async (_, fn) => { const result = await fn(tx); committed = true; return result; }};
     const events = [];
     const gateway = {emitOrderEvent: (_, event, order) => events.push({event, committed, line: order.items[0]})};
-    const service = new OrdersService(prisma, gateway);
+    const service = new OrdersService(prisma, gateway, {getOrCreateSession: async () => ({id: "visit"})});
     await service.placeOrderAsStaff('venue', {tableId: 'table', items: [{menuItemId: 'dish', quantity: 1, modifiers: []}]}, 'staff');
     assert.deepEqual(events, [{event: 'order_created', committed: true, line: {menuItem: item, modifiers: []}}]);
 });

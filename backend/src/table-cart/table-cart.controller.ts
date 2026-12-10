@@ -11,8 +11,8 @@ export class TableCartController {
 
     @Public()
     @Get(':token')
-    list(@Param('token') token: string) {
-        return this.cartService.list(token);
+    list(@Param('token') token: string, @Query('session') session: string) {
+        return this.cartService.list(token, session);
     }
 
     @Throttle({default: {limit: 30, ttl: 60_000}})

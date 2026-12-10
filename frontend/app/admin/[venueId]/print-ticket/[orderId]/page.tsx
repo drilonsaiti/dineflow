@@ -33,7 +33,7 @@ export default function PrintTicketPage({params}: { params: Promise<{ venueId: s
                 </div>
             ))}
             <hr className="my-2 border-dashed border-black"/>
-            <p className="text-right font-bold">{formatCents(order.totalCents, currency)}</p>
+            <p className="text-right font-bold">{formatCents(order.totalCents, order.currency ?? currency)}</p>
         </div>
     );
 }

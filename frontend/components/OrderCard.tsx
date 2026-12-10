@@ -70,7 +70,7 @@ export function OrderCard({
                     )}
 
                     <span className="text-xs font-medium text-muted">
-                        {formatCents(order.totalCents, currency)}
+                        {formatCents(order.totalCents, order.currency ?? currency)}
                     </span>
                 </div>
 

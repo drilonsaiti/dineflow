@@ -59,7 +59,10 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
                     menuItemId: item.id,
                     name: item.name,
                     quantity: 1,
-                    unitPriceCents: item.priceCents,
+                    unitPriceCents: item.priceCents + (item.modifierGroups ?? [])
+                        .flatMap((group: {options: {id: string; priceDeltaCents: number}[]}) => group.options)
+                        .reduce((sum: number, option: {id: string; priceDeltaCents: number}) =>
+                            sum + (modifierOptionIds.includes(option.id) ? option.priceDeltaCents : 0), 0),
                     modifierOptionIds,
                     modifierNames,
                 },
@@ -93,7 +96,8 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
         setLines((prev) => prev.map((l, i) => (i === index ? { ...l, note: note || undefined } : l)));
     }
 
-    const totalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0);
+    const subtotalCents = lines.reduce((sum, l) => sum + l.unitPriceCents * l.quantity, 0);
+    const totalCents = subtotalCents + (venueBasics?.taxInclusive ? 0 : Math.round(subtotalCents * (venueBasics?.taxRatePercent ?? 0) / 100));
     const currency = venueBasics?.currency ?? 'USD';
 
     async function submit() {

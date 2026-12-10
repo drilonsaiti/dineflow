@@ -8,7 +8,7 @@ import { getSessionToken } from '@/lib/session';
 export function useActiveTableRequests(tableToken: string) {
     return useQuery({
         queryKey: queryKeys.activeTableRequests(tableToken),
-        queryFn: () => api.get<any[]>(`/public/table-requests/${tableToken}/active`),
+        queryFn: () => api.get<any[]>(`/public/table-requests/${tableToken}/active?session=${getSessionToken(tableToken) ?? ''}`),
         refetchInterval: 5000,
     });
 }

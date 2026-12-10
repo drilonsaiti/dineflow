@@ -11,7 +11,7 @@ test('a claim for a table outside the venue never writes an assignment', async (
 
 for (const action of ['acknowledge', 'resolve']) {
     test(action + ' scopes the write to the venue before changing any rows', async () => {
-        const tx = {tableRequest: {update: async ({where}) => {
+        const tx = {$queryRaw: async () => [], tableRequest: {update: async ({where}) => {
             assert.equal(where.venueId, 'A');
             assert.equal(where.id, 'request');
             return {id: 'request', type: 'CALL_WAITER'};

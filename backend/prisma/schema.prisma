@@ -321,6 +321,10 @@ enum OrderStatus {
 }
 
 model Order {
+  sessionId String?
+  session   TableSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  currency String?
+
   id                 String      @id @default(uuid()) @db.Uuid
   venueId            String      @db.Uuid
   tableId            String      @db.Uuid
@@ -347,6 +351,7 @@ model Order {
   placedBy     User?              @relation("PlacedBy", fields: [placedByUserId], references: [id])
 
   @@unique([venueId, dailyNumber, createdAt])
+  @@index([sessionId])
   @@index([venueId, status])
   @@index([tableId])
   @@index([venueId, createdAt])
@@ -451,6 +456,10 @@ enum TableRequestStatus {
 // Customer-initiated, staff-facing — "call waiter" / "I'd like to pay cash"
 // (distinct from Order/OrderStatus, since this isn't about food at all).
 model TableRequest {
+  sessionId String?
+  session   TableSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  shareCents Int[] @default([])
+
   id                      String             @id @default(uuid()) @db.Uuid
   venueId                 String             @db.Uuid
   tableId                 String             @db.Uuid
@@ -468,10 +477,14 @@ model TableRequest {
   venue Venue @relation(fields: [venueId], references: [id], onDelete: Cascade)
   table Table @relation(fields: [tableId], references: [id])
 
+  @@index([sessionId])
   @@index([venueId, status])
 }
 
 model TableCartItem {
+  sessionId String?
+  session   TableSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+
   id                String   @id @default(uuid())
   venueId           String   @db.Uuid
   tableId           String   @db.Uuid
@@ -486,6 +499,7 @@ model TableCartItem {
   table    Table    @relation(fields: [tableId], references: [id], onDelete: Cascade)
   menuItem MenuItem @relation(fields: [menuItemId], references: [id])
 
+  @@index([sessionId])
   @@index([tableId])
 }
 
@@ -520,6 +534,9 @@ enum TableSessionStatus {
 }
 
 model TableSession {
+  orders Order[]
+  cart TableCartItem[]
+  requests TableRequest[]
   id           String             @id @default(uuid())
   venueId      String             @db.Uuid
   tableId      String             @db.Uuid

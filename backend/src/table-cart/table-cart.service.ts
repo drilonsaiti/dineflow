@@ -14,11 +14,12 @@ export class TableCartService {
     /** Resolves current display prices fresh on every read — deliberately not
      * cached on the cart item itself, since a menu price can change mid-shift
      * and the cart should always show what checkout will actually charge. */
-    async list(tableToken: string) {
+    async list(tableToken: string, sessionToken: string) {
         const table = await this.tablesService.resolveByToken(tableToken);
         return this.prisma.withVenueScope(table.venueId, async (tx) => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
             const items = await tx.tableCartItem.findMany({
-                where: {tableId: table.id},
+                where: {tableId: table.id, sessionId: visit.id},
                 orderBy: {createdAt: 'asc'},
             });
             if (items.length === 0) return [];
@@ -58,9 +59,8 @@ export class TableCartService {
 
     async add(dto: AddCartItemDto) {
         const table = await this.tablesService.resolveByToken(dto.tableToken);
-        await this.tablesService.assertSessionValid(table.id, dto.sessionToken);
-        this.tablesService.touchSession(dto.sessionToken).catch(() => {});
         return this.prisma.withVenueScope(table.venueId, async (tx) => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, dto.sessionToken, true);
             const menuItem = await tx.menuItem.findUnique({
                 where: {id: dto.menuItemId},
                 include: {modifierGroups: {include: {options: true}}},
@@ -77,6 +77,7 @@ export class TableCartService {
                 data: {
                     venueId: table.venueId,
                     tableId: table.id,
+                    sessionId: visit.id,
                     menuItemId: dto.menuItemId,
                     quantity: dto.quantity,
                     note: dto.note,
@@ -89,11 +90,10 @@ export class TableCartService {
 
     async update(tableToken: string, itemId: string, sessionToken: string | undefined, dto: UpdateCartItemDto) {
         const table = await this.tablesService.resolveByToken(tableToken);
-        await this.tablesService.assertSessionValid(table.id, sessionToken);
-        this.tablesService.touchSession(sessionToken).catch(() => {});
         return this.prisma.withVenueScope(table.venueId, async (tx) => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken, true);
             const item = await tx.tableCartItem.findUnique({where: {id: itemId}});
-            if (!item || item.tableId !== table.id) throw new NotFoundException('Cart item not found');
+            if (!item || item.tableId !== table.id || item.sessionId !== visit.id) throw new NotFoundException('Cart item not found');
 
             if (dto.quantity === 0) {
                 await tx.tableCartItem.delete({where: {id: itemId}});
@@ -108,11 +108,10 @@ export class TableCartService {
 
     async remove(tableToken: string, itemId: string, sessionToken: string | undefined) {
         const table = await this.tablesService.resolveByToken(tableToken);
-        await this.tablesService.assertSessionValid(table.id, sessionToken);
-        this.tablesService.touchSession(sessionToken).catch(() => {});
         return this.prisma.withVenueScope(table.venueId, async (tx) => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken, true);
             const item = await tx.tableCartItem.findUnique({where: {id: itemId}});
-            if (!item || item.tableId !== table.id) throw new NotFoundException('Cart item not found');
+            if (!item || item.tableId !== table.id || item.sessionId !== visit.id) throw new NotFoundException('Cart item not found');
             await tx.tableCartItem.delete({where: {id: itemId}});
             return {deleted: true};
         });
@@ -123,10 +122,9 @@ export class TableCartService {
      * now applied to a shared cart instead of per-browser localStorage). */
     async removeByMenuItemIds(tableToken: string, menuItemIds: string[], sessionToken: string | undefined) {
         const table = await this.tablesService.resolveByToken(tableToken);
-        await this.tablesService.assertSessionValid(table.id, sessionToken);
-        this.tablesService.touchSession(sessionToken).catch(() => {});
-        return this.prisma.withVenueScope(table.venueId, (tx) =>
-            tx.tableCartItem.deleteMany({where: {tableId: table.id, menuItemId: {in: menuItemIds}}}),
-        );
+        return this.prisma.withVenueScope(table.venueId, async (tx) => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken, true);
+            return tx.tableCartItem.deleteMany({where: {tableId: table.id, sessionId: visit.id, menuItemId: {in: menuItemIds}}});
+        });
     }
 }

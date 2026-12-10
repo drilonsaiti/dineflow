@@ -84,6 +84,8 @@ export class VenuesService {
             logoUrl: venue.logoUrl,
             brandColor: venue.brandColor,
             currency: venue.currency,
+            taxRatePercent: venue.taxRatePercent,
+            taxInclusive: venue.taxInclusive,
             timezone: venue.timezone,
             plan: venue.plan,
             autoPrintTickets: venue.autoPrintTickets,
