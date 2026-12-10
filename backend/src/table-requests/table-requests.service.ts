@@ -1,4 +1,5 @@
-import {Injectable} from '@nestjs/common';
+import {Injectable, NotFoundException} from '@nestjs/common';
+import {Prisma} from '@prisma/client';
 import {PrismaService} from '../prisma/prisma.service';
 import {TablesService} from '../tables/tables.service';
 import {OrdersGateway} from '../orders/orders.gateway';
@@ -116,31 +117,45 @@ export class TableRequestsService {
     }
 
     async acknowledge(venueId: string, requestId: string, userId: string) {
-        return this.prisma.withVenueScope(venueId, async (tx) => {
+        const updated = await this.prisma.withVenueScope(venueId, async (tx) => {
             const updated = await tx.tableRequest.update({
-                where: {id: requestId},
+                where: {id: requestId, venueId, status: {not: 'RESOLVED'}},
                 data: {status: 'ACKNOWLEDGED', acknowledgedAt: new Date(), acknowledgedByUserId: userId},
                 include: {table: true},
             });
-            this.gateway.emitTableRequestEvent(venueId, 'table_request_updated', updated);
             return updated;
+        }).catch(error => {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+                throw new NotFoundException('Active table request not found.');
+            }
+            throw error;
         });
+        this.gateway.emitTableRequestEvent(venueId, 'table_request_updated', updated);
+        return updated;
     }
 
     async resolve(venueId: string, requestId: string) {
-        return this.prisma.withVenueScope(venueId, async (tx) => {
+        const updated = await this.prisma.withVenueScope(venueId, async (tx) => {
             const updated = await tx.tableRequest.update({
-                where: {id: requestId},
+                where: {id: requestId, venueId, status: {not: 'RESOLVED'}},
                 data: {status: 'RESOLVED', resolvedAt: new Date()},
                 include: {table: true},
             });
             if (updated.type === 'REQUEST_BILL_CASH') {
                 // The visit is over — end the session so any link/screenshot from
                 // this sitting stops working, and the next diners get a fresh one.
-                await this.tablesService.closeActiveSession(updated.tableId);
+                await tx.tableSession.updateMany({
+                    where: {venueId, tableId: updated.tableId, status: 'ACTIVE'}, data: {status: 'CLOSED', closedAt: new Date()},
+                });
             }
-            this.gateway.emitTableRequestEvent(venueId, 'table_request_updated', updated);
             return updated;
+        }).catch(error => {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+                throw new NotFoundException('Active table request not found.');
+            }
+            throw error;
         });
+        this.gateway.emitTableRequestEvent(venueId, 'table_request_updated', updated);
+        return updated;
     }
 }

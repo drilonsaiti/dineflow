@@ -1,4 +1,5 @@
-import {Inject, Injectable, NotFoundException} from '@nestjs/common';
+import {Prisma} from '@prisma/client';
+import {BadRequestException, Inject, Injectable, NotFoundException} from '@nestjs/common';
 import {PrismaService} from '../prisma/prisma.service';
 import {CreateCategoryDto, UpdateCategoryDto} from './dto/category.dto';
 import {CreateMenuItemDto, ReorderDto, UpdateMenuItemDto} from './dto/menu-item.dto';
@@ -104,9 +105,16 @@ export class MenuService {
 
     // ---------- Menu items ----------
 
+    private async checkTags(tx: Prisma.TransactionClient, venueId: string, ids?: string[]) {
+        if (!ids?.length) return;
+        const count = await tx.tag.count({where: {venueId, id: {in: ids}}});
+        if (count !== ids.length) throw new BadRequestException('Choose unique tags from this venue.');
+    }
+
     async createItem(venueId: string, dto: CreateMenuItemDto) {
         return this.prisma.withVenueScope(venueId, async (tx) => {
             await this.assertCategoryInVenue(tx, venueId, dto.categoryId);
+            await this.checkTags(tx, venueId, dto.tagIds);
 
             const item = await tx.menuItem.create({
                 data: {
@@ -163,6 +171,7 @@ export class MenuService {
             });
 
             if (dto.tagIds) {
+                await this.checkTags(tx, venueId, dto.tagIds);
                 await tx.menuItemTag.deleteMany({where: {menuItemId: itemId}});
                 await tx.menuItemTag.createMany({
                     data: dto.tagIds.map((tagId) => ({menuItemId: itemId, tagId})),
