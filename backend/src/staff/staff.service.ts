@@ -20,7 +20,7 @@ export class StaffService {
         config: ConfigService,
     ) {
         this.appUrl = config.get('PUBLIC_APP_URL') ?? 'http://localhost:3000';
-        this.pinSecret = config.getOrThrow('SUPABASE_SERVICE_ROLE_KEY');
+        this.pinSecret = config.getOrThrow('STAFF_PIN_SECRET');
         // service_role key — same one StorageService already uses — required for
         // the admin.inviteUserByEmail / admin.listUsers calls below. Never sent
         // to the frontend.

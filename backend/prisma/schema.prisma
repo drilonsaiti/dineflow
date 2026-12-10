@@ -561,6 +561,8 @@ model TableSession {
 }
 
 model StaffLoginAttempt {
+  sourceKey String?
+  @@index([email, sourceKey, createdAt])
   id        String   @id @default(uuid())
   email     String
   createdAt DateTime @default(now())
