@@ -1,3 +1,4 @@
+import {cartVersion} from './cart-version';
 import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
 import {PrismaService} from '../prisma/prisma.service';
 import {TablesService} from '../tables/tables.service';
@@ -30,6 +31,7 @@ export class TableCartService {
             });
             const menuItemsById = new Map(menuItems.map((m) => [m.id, m]));
 
+            const version = cartVersion(items);
             return items.map((item) => {
                 const menuItem = menuItemsById.get(item.menuItemId);
                 const allOptions = menuItem?.modifierGroups.flatMap((g) => g.options) ?? [];
@@ -42,6 +44,7 @@ export class TableCartService {
 
                 return {
                     id: item.id,
+                    cartVersion: version,
                     menuItemId: item.menuItemId,
                     name: menuItem?.name ?? 'Item no longer on menu',
                     photoUrl: menuItem?.photoUrl ?? null,

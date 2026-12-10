@@ -10,7 +10,7 @@ test('staff creation publishes the rich ticket only after the database commits',
         table: {findUnique: async () => table}, menuItem: {findMany: async () => [item]},
         venue: {findUniqueOrThrow: async () => ({taxRatePercent: null})},
         $executeRaw: async () => 1, dailyOrderCounter: {findUniqueOrThrow: async () => ({lastValue: 12})},
-        order: {create: async ({include}) => ({id: 'ticket', table, items: include.items.include ?
+        order: {findUnique: async () => null, create: async ({include}) => ({id: 'ticket', table, items: include.items.include ?
             [{menuItem: item, modifiers: []}] : [{menuItemId: item.id}]})}
     };
     const prisma = {withVenueScope: async (_, fn) => { const result = await fn(tx); committed = true; return result; }};

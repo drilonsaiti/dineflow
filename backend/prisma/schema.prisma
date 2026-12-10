@@ -321,6 +321,8 @@ enum OrderStatus {
 }
 
 model Order {
+  checkoutKey String? @db.Uuid
+  checkoutSignature String?
   sessionId String?
   session   TableSession? @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   currency String?
@@ -350,6 +352,7 @@ model Order {
   feedback     OrderFeedback?
   placedBy     User?              @relation("PlacedBy", fields: [placedByUserId], references: [id])
 
+  @@unique([venueId, checkoutKey])
   @@unique([venueId, dailyNumber, createdAt])
   @@index([sessionId])
   @@index([venueId, status])

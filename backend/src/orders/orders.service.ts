@@ -1,3 +1,5 @@
+import {createHash} from 'node:crypto';
+import {cartVersion} from '../table-cart/cart-version';
 import {BadRequestException, ConflictException, GoneException, Injectable, NotFoundException,} from '@nestjs/common';
 import {OrderStatus} from '@prisma/client';
 import {PrismaService} from '../prisma/prisma.service';
@@ -52,16 +54,6 @@ export class OrdersService {
 
     async placeOrder(dto: PlaceOrderDto) {
         const table = await this.tablesService.resolveByToken(dto.tableToken);
-        const twoMinutesAgo = new Date(Date.now() - 2 * 60_000);
-        const recentOrderCount = await this.prisma.order.count({
-            where: { tableId: table.id, createdAt: { gte: twoMinutesAgo } },
-        });
-        if (recentOrderCount >= 5) {
-            throw new BadRequestException(
-                'Too many orders placed for this table recently. Please wait a moment or ask a staff member for help.',
-            );
-        }
-
         let locationFlagged = false;
         const venue = await this.prisma.venue.findUnique({ where: { id: table.venueId } });
         if (venue?.latitude != null && venue?.longitude != null && dto.customerLatitude != null && dto.customerLongitude != null) {
@@ -71,7 +63,24 @@ export class OrdersService {
 
         const result = await this.prisma.withVenueScope(table.venueId, async (tx) => {
             const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, dto.sessionToken, true);
+            const signature = this.checkoutSignature([visit.id, dto.cartVersion, dto.customerName, dto.customerPhone, dto.note]);
+            const previous = await tx.order.findUnique({where: {venueId_checkoutKey: {venueId: table.venueId, checkoutKey: dto.checkoutKey}}});
+            if (previous) {
+                if (previous.checkoutSignature !== signature) throw new ConflictException('This checkout key belongs to a different order.');
+                return {order: previous, stockChanged: false, replay: true};
+            }
+            const twoMinutesAgo = new Date(Date.now() - 2 * 60_000);
+            const recentOrderCount = await tx.order.count({
+                where: { tableId: table.id, createdAt: { gte: twoMinutesAgo } },
+            });
+            if (recentOrderCount >= 5) {
+                throw new BadRequestException(
+                    'Too many orders placed for this table recently. Please wait a moment or ask a staff member for help.',
+                );
+            }
+
             const cartItems = await tx.tableCartItem.findMany({ where: { tableId: table.id, sessionId: visit.id } });
+            if (cartVersion(cartItems) !== dto.cartVersion) throw new ConflictException('Your table cart changed. Review it before placing the order.');
             if (cartItems.length === 0) throw new BadRequestException('Your cart is empty.');
 
             const itemsInput = cartItems.map((c) => ({
@@ -87,19 +96,31 @@ export class OrdersService {
                 customerPhone: dto.customerPhone,
                 note: dto.note,
                 locationFlagged,
-                sessionId: visit.id,
+                sessionId: visit.id, checkoutKey: dto.checkoutKey, signature,
             });
 
-            await tx.tableCartItem.deleteMany({ where: { tableId: table.id, sessionId: visit.id } });
-            return built;
+            await tx.tableCartItem.deleteMany({where: {sessionId: visit.id, id: {in: cartItems.map(line => line.id)}}});
+            return {...built, replay: false};
         });
 
-        this.gateway.emitOrderEvent(table.venueId, 'order_created', result.order);
-        if (result.stockChanged) await this.menuService.invalidatePublicMenuCache(table.venueId);
-        this.printer.printOrderTicket(table.venueId, result.order.id).catch(() => {});
+        if (!result.replay) {
+            this.gateway.emitOrderEvent(table.venueId, 'order_created', result.order);
+            if (result.stockChanged) await this.menuService.invalidatePublicMenuCache(table.venueId);
+            this.printer.printOrderTicket(table.venueId, result.order.id).catch(() => {});
+        }
         return {id: result.order.id, dailyNumber: result.order.dailyNumber, status: result.order.status};
     }
 
+
+    async checkoutReceipt(token: string, checkoutKey: string, sessionToken: string) {
+        const table = await this.tablesService.resolveByToken(token);
+        return this.prisma.withVenueScope(table.venueId, async tx => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
+            const order = await tx.order.findFirst({where: {sessionId: visit.id, checkoutKey, placedByUserId: null}, select: {id: true}});
+            if (!order) throw new NotFoundException('No ticket was placed for this checkout.');
+            return order;
+        });
+    }
 
     /** Polled by the customer's tracking screen every few seconds (section 11). */
     async getForCustomer(orderId: string, tableToken: string) {
@@ -366,20 +387,29 @@ export class OrdersService {
      * table is picked directly, and the acting staff member is attributed
      * on the order for accountability. */
     async placeOrderAsStaff(venueId: string, dto: StaffPlaceOrderDto, staffUserId: string) {
-        const {order, stockChanged} = await this.prisma.withVenueScope(venueId, async (tx) => {
+        const {order, stockChanged, replay} = await this.prisma.withVenueScope(venueId, async (tx) => {
             const table = await tx.table.findUnique({ where: { id: dto.tableId } });
             if (!table || table.venueId !== venueId) throw new NotFoundException('Table not found');
             if (!table.isActive) throw new BadRequestException('This table is not active.');
 
             const visit = await this.tablesService.getOrCreateSession(table.id, venueId, tx);
-            return this.buildAndCreateOrder(tx, venueId, table.id, dto.items, {
+            const signature = this.checkoutSignature([visit.id, staffUserId, dto.customerName, dto.note,
+                dto.items.map(item => [item.menuItemId, item.quantity, item.note, item.modifiers.map(m => m.modifierOptionId)])]);
+            const previous = await tx.order.findUnique({where: {venueId_checkoutKey: {venueId, checkoutKey: dto.checkoutKey}}, include: statusTicket});
+            if (previous) {
+                if (previous.checkoutSignature !== signature) throw new ConflictException('This checkout key belongs to a different order.');
+                return {order: previous, stockChanged: false, replay: true};
+            }
+            const created = await this.buildAndCreateOrder(tx, venueId, table.id, dto.items, {
+                checkoutKey: dto.checkoutKey, signature,
                 sessionId: visit.id,
                 customerName: dto.customerName,
                 note: dto.note,
                 placedByUserId: staffUserId,
             });
-
+            return {...created, replay: false};
         });
+        if (replay) return order;
         this.gateway.emitOrderEvent(venueId, 'order_created', order);
         if (stockChanged) await this.menuService.invalidatePublicMenuCache(venueId);
         return order;
@@ -395,6 +425,8 @@ export class OrdersService {
         tableId: string,
         itemsInput: { menuItemId: string; quantity: number; note?: string; modifiers: { modifierOptionId: string }[]; addedByLabel?: string }[],
         extras: {
+            checkoutKey: string;
+            signature: string;
             sessionId: string;
             customerName?: string;
             customerPhone?: string;
@@ -490,6 +522,7 @@ export class OrdersService {
                 venueId,
                 tableId,
                 dailyNumber: counterRow.lastValue,
+                checkoutKey: extras.checkoutKey, checkoutSignature: extras.signature,
                 sessionId: extras.sessionId,
                 currency: venueTax.currency,
                 customerName: extras.customerName,
@@ -512,6 +545,10 @@ export class OrdersService {
         });
 
         return { order, stockChanged };
+    }
+
+    private checkoutSignature(fields: unknown[]) {
+        return createHash('sha256').update(JSON.stringify(fields)).digest('hex');
     }
 
     private distanceMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {

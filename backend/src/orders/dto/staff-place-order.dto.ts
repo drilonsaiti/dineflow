@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsInt, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsInt, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
 
 class StaffOrderItemModifierDto {
     @IsString()
@@ -28,6 +28,9 @@ class StaffOrderItemDto {
 // venue-scoped already (VenueScopeGuard), and picks the table directly by
 // id rather than resolving it from a scanned QR link.
 export class StaffPlaceOrderDto {
+    @IsUUID()
+    checkoutKey!: string;
+
     @IsString()
     tableId!: string;
 

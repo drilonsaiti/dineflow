@@ -7,6 +7,9 @@ import {useTranslations} from 'next-intl';
 import {ApiError, usePlaceOrder} from '@/hooks/usePublicOrders';
 import {useBulkRemoveCartItems} from '@/hooks/useTableCart';
 import {useVenueCurrencyPublic, useVenueTaxPublic} from '../layout';
+import {pendingCheckout, finishCheckout} from '@/lib/checkout-key';
+import {getSessionToken} from '@/lib/session';
+import {api} from '@/lib/api';
 import {formatCents} from '@/lib/money';
 import {useCart} from '@/components/CartContext';
 
@@ -82,6 +85,7 @@ export default function CartPage({
         try {
             const order =
                 await placeOrderMutation.mutateAsync({
+                    cartVersion: lines[0].cartVersion,
                     customerName:
                         customerName || undefined,
                     customerPhone:
@@ -125,8 +129,22 @@ export default function CartPage({
     }
 
     if (lines.length === 0) {
+        const scope = `guest:${token}:${getSessionToken(token)}`;
+        const pending = pendingCheckout(scope);
+        async function recover() {
+            if (!pending) return;
+            try {
+                const receipt = await api.get<{id: string}>(`/public/tables/${token}/checkouts/${pending}`, {'X-Table-Session': getSessionToken(token) ?? ''});
+                finishCheckout(scope, pending);
+                router.push(`/r/${venueSlug}/t/${token}/order/${receipt.id}`);
+            } catch (cause) {
+                setError(cause instanceof Error ? cause.message : t('genericError'));
+            }
+        }
         return (
             <div className="p-8 text-center text-muted">
+                {pending && <button type="button" className="block min-h-11 underline" onClick={recover}>Check last checkout</button>}
+                {error && <p role="alert">{error}</p>}
                 {t('emptyCart')}{' '}
 
                 <a

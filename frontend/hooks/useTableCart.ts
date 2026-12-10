@@ -6,6 +6,7 @@ import { queryKeys } from '@/lib/query-keys';
 import { getSessionToken } from '@/lib/session';
 
 export interface SharedCartLine {
+    cartVersion: string;
     id: string;
     menuItemId: string;
     name: string;

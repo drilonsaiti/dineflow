@@ -1,4 +1,4 @@
-import {Body, Controller, Get, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
+import {Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
 import {OrdersService} from './orders.service';
 import {PlaceOrderDto} from './dto/place-order.dto';
 import {Public} from '../auth/public.decorator';
@@ -33,6 +33,12 @@ export class OrdersController {
     @Post('public/orders')
     placeOrder(@Body() dto: PlaceOrderDto) {
         return this.ordersService.placeOrder(dto);
+    }
+
+    @Public()
+    @Get('public/tables/:token/checkouts/:key')
+    receipt(@Param('token') token: string, @Param('key') key: string, @Headers('x-table-session') session: string) {
+        return this.ordersService.checkoutReceipt(token, key, session);
     }
 
     @Public()

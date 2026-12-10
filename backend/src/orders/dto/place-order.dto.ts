@@ -1,6 +1,11 @@
-import {IsNumber, IsOptional, IsString} from 'class-validator';
+import {IsNumber, IsOptional, IsString, IsUUID, Matches} from 'class-validator';
 
 export class PlaceOrderDto {
+    @IsUUID()
+    checkoutKey!: string;
+    @Matches(/^[a-f0-9]{64}$/)
+    cartVersion!: string;
+
     @IsString()
     tableToken!: string;
 

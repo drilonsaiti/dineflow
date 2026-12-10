@@ -3,12 +3,19 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
+import {checkoutKey, finishCheckout} from '@/lib/checkout-key';
 import { getSessionToken } from '@/lib/session';
 
 export function usePlaceOrder(tableToken: string) {
     return useMutation({
-        mutationFn: (data: { customerName?: string; customerPhone?: string; note?: string; customerLatitude?: number;customerLongitude?: number }) =>
-            api.post<any>('/public/orders', { tableToken, sessionToken: getSessionToken(tableToken), ...data }),
+        mutationFn: async (data: {cartVersion: string; customerName?: string; customerPhone?: string; note?: string; customerLatitude?: number; customerLongitude?: number}) => {
+            const sessionToken = getSessionToken(tableToken);
+            const scope = `guest:${tableToken}:${sessionToken}`;
+            const operation = await checkoutKey(scope, [data.cartVersion, data.customerName, data.customerPhone, data.note]);
+            const order = await api.post<{id: string}>('/public/orders', {tableToken, sessionToken, ...data, checkoutKey: operation});
+            finishCheckout(scope, operation);
+            return order;
+        },
         // ApiError.body carries unavailableMenuItemIds when the backend rejects
         // stale cart items — callers read err.body.unavailableMenuItemIds
         // (see cart page's catch block below), not a bespoke field on Error.

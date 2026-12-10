@@ -27,7 +27,7 @@ exports.withOrders = async function withOrders(run) {
         const service = new OrdersService(db, {emitOrderEvent: (...args) => events.push(args)}, new TablesService(db),
             undefined, {invalidatePublicMenuCache: async () => {}});
         const line = {menuItemId: item.id, quantity: 1, modifiers: []};
-        const place = (items = [line]) => service.placeOrderAsStaff(venue.id, {tableId: table.id, items}, cook.id);
+        const place = (items = [line]) => service.placeOrderAsStaff(venue.id, {tableId: table.id, items, checkoutKey: randomUUID()}, cook.id);
         await run({db, venue, table, cook, item, events, service, line, place});
     } finally {
         await db.$executeRawUnsafe('DROP SCHEMA IF EXISTS "' + schema + '" CASCADE');
