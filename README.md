@@ -1,60 +1,34 @@
-# QR Table-Ordering SaaS
+# DineFlow
 
-Multi-tenant SaaS for restaurants/cafés/bars: owners manage venue + menu + tables, customers order by scanning a
-per-table QR code (no login), staff work orders through a live status pipeline. Full spec context in this repo's
-originating brief; architecture decisions are in `ARCHITECTURE.md`
-(read that first — it explains the two-layer tenant isolation model and the order status state machine).
+DineFlow serves QR menus, shared table carts, visit-scoped bills, staff orders, kitchen tickets, table requests, menu management, sales reports and Stripe subscription billing. The Next.js frontend uses Supabase for identity and the Nest API for venue data. PostgreSQL is the source of truth for orders. Socket.IO notifications trigger a fresh snapshot, with polling for recovery.
 
-## Two services, deployed separately
+## Local setup
 
-- `backend/` — NestJS + Prisma + Postgres (Supabase-hosted) + Socket.io. Deploy to Railway/Render/Fly.io (needs a
-  persistent process for the WebSocket gateway — not serverless).
-- `frontend/` — Next.js App Router. Deploy to Vercel. Talks to `backend`
-  only over REST + Socket.io, never touches Postgres directly.
+Use Node.js 22, PostgreSQL and a Supabase project. Copy each service’s example environment file into its local environment file. Configure the API and socket origins, Supabase URL and keys, database URL, Stripe test credentials, and a dedicated `STAFF_PIN_SECRET`. Create the menu-photo storage bucket. Allow the frontend staff invitation redirect in Supabase. Include the Supabase email token in the staff recovery email template.
 
-## Setup
+In `backend`, run `npm ci`, `npm run prisma:generate`, `npm run prisma:deploy` and `npm run start:dev`. In `frontend`, run `npm ci` and `npm run dev`. The API defaults to port 4000 and the frontend to port 3000.
 
-1. Create a Supabase project. Enable email/magic-link auth (Auth ->
-   Providers). Create a Storage bucket for menu photos.
-2. `cd backend && cp .env.example .env` and fill in your Supabase connection string, JWT secret, and service role key.
-3. `npm install`
-4. `npx prisma migrate deploy` — applies `prisma/schema.prisma`, then applies the RLS backstop in
-   `prisma/migrations/00000000000000_enable_rls/migration.sql`.
-5. `npm run start:dev` — API on `:4000`.
-6. `cd ../frontend && cp .env.example .env.local`, fill in your Supabase URL/anon key, `npm install`, `npm run dev` —
-   app on `:3000`.
+## Deploying an existing venue
 
-## What's built vs. what's next
+Settle open cash bills and stop taking orders before the visit migration. Run the migration wrapper once against the intended database. Previous orders remain available in staff history. Historical visit membership and dietary classifications cannot be reconstructed from timestamps.
 
-This delivery covers **Phase 1 (foundation)** in full, plus the two pieces of structural plumbing (order status machine,
-Socket.io gateway skeleton)
-that everything later plugs into, so the shape doesn't need revisiting:
+When rotating PIN derivation, configure `STAFF_PIN_PREVIOUS_SECRET` with the old derivation secret for the migration window. Successful derived-PIN logins upgrade automatically. Identify raw-PIN accounts from onboarding records. For each confirmed account run `node --env-file=.env scripts/retire-legacy-pin.cjs <user-id> <work-email>` from the backend during the agreed cutover. The employee then uses **Set or recover PIN by email**. The command changes that account’s global Supabase password.
 
-- ✅ Multi-tenant data model (`prisma/schema.prisma`) — every table, every relation from the spec (venues, memberships,
-  menu/modifiers/tags, tables, orders/items/modifiers, status events, plan/billing fields)
-- ✅ Supabase JWT verification (`SupabaseJwtStrategy`) gating every request by default (`JwtAuthGuard`), with `@Public()`
-  for the customer flow
-- ✅ `VenueScopeGuard` + `PrismaService.withVenueScope()` — the shared, centralized tenant-isolation mechanism (not
-  copy-pasted per endpoint)
-- ✅ RLS backstop policies (`migration.sql`)
-- ✅ Venue creation/onboarding entry point (`VenuesModule`)
-- ✅ Order status state machine (`order-status.machine.ts`) and the full order lifecycle: public `placeOrder` (with the
-  unavailable-item and deactivated-table edge cases from section 18 handled explicitly), customer polling endpoint,
-  staff `advanceStatus`, Socket.io push on every creation/transition (`OrdersGateway`)
+For LAN printers, provision the venue credential under Settings and run the local agent. A failed print can be retried after checking the physical device. See [printer setup](printer-bridge/README.md).
 
-**Not yet built — next phases, per section 19's own ordering:**
+## Verification
 
-- Phase 2 — Menu management endpoints + owner admin UI (categories, items, modifier groups, availability toggle,
-  drag-and-drop ordering)
-- Phase 3 — Tables & QR: `TablesModule` (create/deactivate/regenerate token), QR generation (`qrcode` package is already
-  in `package.json`), bulk download/print sheet
-- Phase 4 — Customer-facing Next.js screens: landing, menu browse, item detail w/ modifiers, cart, checkout, order
-  tracking (polling against the endpoints already built)
-- Phase 5 — Staff dashboard UI: Kanban board, station filtering, tablet layout, sound/visual new-order alert, socket
-  reconnect/resync handling
-- Phase 6 — Owner analytics endpoints + dashboard (the `OrderStatusEvent`
-  table already captures the timestamps this needs)
-- Phase 7 — Polish: accessibility, loading/error states, dark mode, Supabase Storage wiring for photo/logo upload,
-  deployment configs
+Run these commands in each package directory.
 
-Say the word and I'll keep going phase by phase — each one will build on what's here rather than restructuring it.
+```powershell
+npm.cmd ci
+npm.cmd run lint
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+npm.cmd audit --omit=dev
+```
+
+For the full backend suite, use a disposable PostgreSQL database on 127.0.0.1 with a database name ending in `_test`. Set `DINEFLOW_TEST_DATABASE_URL` to its connection string before running `npm.cmd test`. The tests create and remove isolated schemas. From the repository root, run `node --test tests/*.cjs` after installing both packages. The release workflow runs the same checks on Linux.
+
+The development seed grants ownership to the supplied `SEED_USER_ID` and `SEED_USER_EMAIL`. Set both explicitly before running `npm run seed` against a development database.
