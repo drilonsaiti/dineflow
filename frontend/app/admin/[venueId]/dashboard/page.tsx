@@ -57,7 +57,7 @@ export interface StaffOrder {
         id: string;
         quantity: number;
         note: string | null;
-        menuItem: {name: string};
+        menuItem: {name: string; category?: {station: string | null}};
         modifiers: {
             modifierOption?: {name: string};
         }[];
@@ -137,10 +137,14 @@ export default function StaffDashboardPage({
         return () => { unsubscribe(); release(); };
     }, [venueId, station, refetch]);
 
+    const manager = role === 'OWNER' || role === 'MANAGER';
+    const floor = (order: StaffOrder) => manager || (role === 'STAFF' && assignments.some(a => a.tableId === order.tableId && a.userId === currentUserId));
+    const prepare = (order: StaffOrder) => manager || (['BAR','KITCHEN'].includes(role ?? '') && order.items.every(i => (i.menuItem.category?.station ?? 'Kitchen').toUpperCase() === role));
     function advance(
         order: StaffOrder,
         toStatus: StaffOrder['status'],
     ) {
+        if (!(toStatus === 'CANCELLED' ? manager : toStatus === 'SERVED' ? floor(order) : prepare(order))) return;
         advanceStatusMutation.mutate({
             orderId: order.id,
             expectedVersion: order.version,
@@ -453,37 +457,10 @@ export default function StaffDashboardPage({
                                                                             to,
                                                                         )
                                                                     }
-                                                                    onCancel={() =>
-                                                                        advance(
-                                                                            order,
-                                                                            'CANCELLED',
-                                                                        )
-                                                                    }
-                                                                    canServe={
-                                                                        role !==
-                                                                        'STAFF' ||
-                                                                        assignments.some(
-                                                                            (
-                                                                                a,
-                                                                            ) =>
-                                                                                a.tableId ===
-                                                                                order.tableId &&
-                                                                                a.userId ===
-                                                                                currentUserId,
-                                                                        )
-                                                                    }
-                                                                    onFireCourse={(
-                                                                        course,
-                                                                    ) =>
-                                                                        fireCourseMutation.mutate(
-                                                                            {
-                                                                                orderId:
-                                                                                order.id,
-                                                                                courseNumber:
-                                                                                course,
-                                                                            },
-                                                                        )
-                                                                    }
+                                                                    onCancel={manager && ['RECEIVED','VIEWED'].includes(order.status) ? () => advance(order, 'CANCELLED') : undefined}
+                                                                    canServe={floor(order)}
+                                                                    canPrepare={prepare(order)}
+                                                                    onFireCourse={floor(order) ? course => fireCourseMutation.mutate({orderId: order.id, courseNumber: course}) : undefined}
                                                                 />
                                                             </div>
                                                         )}

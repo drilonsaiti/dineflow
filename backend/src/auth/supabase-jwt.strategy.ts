@@ -35,6 +35,8 @@ export class SupabaseJwtStrategy extends PassportStrategy(Strategy, 'supabase-jw
         super({
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false,
+            issuer: supabaseUrl + '/auth/v1',
+            audience: 'authenticated',
             algorithms: ['ES256', 'RS256'],
             secretOrKeyProvider: passportJwtSecret({
                 cache: true,

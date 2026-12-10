@@ -1,3 +1,5 @@
+import {VenueRole} from '@prisma/client';
+import {Roles} from '../common/roles.decorator';
 import {Body, Controller, Get, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
 import {Throttle} from '@nestjs/throttler';
 import {TableRequestsService} from './table-requests.service';
@@ -26,6 +28,7 @@ export class TableRequestsController {
     }
 
     @Patch('venues/:venueId/table-requests/:id/acknowledge')
+    @Roles(VenueRole.OWNER, VenueRole.MANAGER, VenueRole.STAFF)
     @UseGuards(VenueScopeGuard)
     acknowledge(
         @CurrentVenue() scope: { venueId: string },
@@ -36,6 +39,7 @@ export class TableRequestsController {
     }
 
     @Patch('venues/:venueId/table-requests/:id/resolve')
+    @Roles(VenueRole.OWNER, VenueRole.MANAGER, VenueRole.STAFF)
     @UseGuards(VenueScopeGuard)
     resolve(@CurrentVenue() scope: { venueId: string }, @Param('id') id: string) {
         return this.service.resolve(scope.venueId, id);

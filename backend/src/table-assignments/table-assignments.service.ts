@@ -1,4 +1,4 @@
-import {ForbiddenException, Injectable, NotFoundException} from '@nestjs/common';
+import {ConflictException, ForbiddenException, Injectable, NotFoundException} from '@nestjs/common';
 import {PrismaService} from '../prisma/prisma.service';
 
 @Injectable()
@@ -19,6 +19,9 @@ export class TableAssignmentsService {
         return this.prisma.withVenueScope(venueId, async tx => {
             const table = await tx.table.findFirst({where: {id: tableId, venueId}, select: {id: true}});
             if (!table) throw new NotFoundException('Table not found.');
+            await tx.$queryRaw`SELECT id FROM "Table" WHERE id = ${tableId}::uuid AND "venueId" = ${venueId}::uuid FOR UPDATE`;
+            const owner = await tx.staffTableAssignment.findUnique({where: {tableId}});
+            if (owner && owner.userId !== userId) throw new ConflictException('The current server must release this table first.');
             return tx.staffTableAssignment.upsert({
                 where: {tableId, venueId},
                 update: {userId},

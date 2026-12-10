@@ -15,15 +15,15 @@ export function OrderCard({
                               onAdvance,
                               onCancel,
                               onFireCourse,
-                              canServe = true,
+                              canServe = false, canPrepare = false,
                           }: {
     order: StaffOrder;
     currency: string;
     lateThresholdMinutes: number;
     onAdvance: (toStatus: any) => void;
-    onCancel: () => void;
+    onCancel?: () => void;
     onFireCourse?: (courseNumber: number) => void;
-    canServe?: boolean;
+    canServe?: boolean; canPrepare?: boolean;
 }) {
     // Re-render every 30s so elapsed time and the "late" flag stay accurate
     // without needing a new order event.
@@ -83,13 +83,13 @@ export function OrderCard({
                         {formatElapsed(order.createdAt)}
                     </span>
 
-                    <button
+                    {onCancel && <button
                         onClick={onCancel}
                         className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-soft transition hover:bg-error/10 hover:text-error"
                         aria-label="Cancel order"
                     >
                         <X className="h-4 w-4" aria-hidden />
-                    </button>
+                    </button>}
                 </div>
             </div>
 
@@ -173,7 +173,7 @@ export function OrderCard({
             </div>
 
             <div className="mt-3 flex gap-2">
-                {prev && (
+                {prev && canPrepare && (
                     <button
                         onClick={() => onAdvance(prev)}
                         className="btn-secondary flex-1 text-sm"
@@ -182,7 +182,7 @@ export function OrderCard({
                     </button>
                 )}
 
-                {next && (
+                {next && (next === 'SERVED' ? canServe : canPrepare) && (
                     <button
                         onClick={() => onAdvance(next)}
                         disabled={next === 'SERVED' && !canServe}

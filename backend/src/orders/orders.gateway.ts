@@ -57,13 +57,19 @@ export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
         client: Socket,
         payload: { token: string; venueId: string; station?: string },
     ) {
+        const attempt = Symbol();
+        client.data.joinAttempt = attempt;
+        client.data.membership = undefined;
         try {
+            if (!payload || typeof payload.token !== 'string' || typeof payload.venueId !== 'string' ||
+                (payload.station != null && typeof payload.station !== 'string')) throw new Error('Invalid room');
             const decoded = await verifySupabaseJwt(payload.token, this.config.getOrThrow('SUPABASE_URL'));
 
             const membership = await this.prisma.venueMembership.findUnique({
                 where: {userId_venueId: {userId: decoded.sub, venueId: payload.venueId}},
             });
 
+            if (client.data.joinAttempt !== attempt) return;
             if (!membership) {
                 client.emit('join_venue_error', {message: 'Not a member of this venue'});
                 return;
@@ -76,6 +82,7 @@ export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
                 if (room.startsWith('venue:') || room.startsWith('station:')) client.leave(room);
             }
 
+            client.data.membership = {userId: decoded.sub, venueId: payload.venueId, exp: decoded.exp};
             client.join(`venue:${payload.venueId}`);
             if (payload.station) {
                 client.join(`station:${payload.venueId}:${payload.station}`);
@@ -86,9 +93,24 @@ export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
         }
     }
 
+    private async publish(venueId: string, event: string, payload: unknown) {
+        const members = await this.prisma.venueMembership.findMany({where: {venueId}, select: {userId: true}});
+        const allowed = new Set(members.map(member => member.userId));
+        for (const id of this.server.sockets.adapter.rooms.get('venue:' + venueId) ?? []) {
+            const socket = this.server.sockets.sockets.get(id);
+            const membership = socket?.data.membership;
+            if (!socket || membership?.venueId !== venueId) continue;
+            if (membership.exp <= Date.now() / 1000 || !allowed.has(membership.userId)) {
+                socket.leave('venue:' + venueId);
+                socket.data.membership = undefined;
+                socket.emit('join_venue_error', {message: 'Membership expired'});
+            } else socket.emit(event, payload);
+        }
+    }
+
     /** Called by OrdersService on every creation and every status transition. */
     emitOrderEvent(venueId: string, event: 'order_created' | 'order_updated', data: {id: string; version: number; tableId: string; status: string}) {
-        this.server.to(`venue:${venueId}`).emit(event, {venueId, id: data.id, version: data.version, tableId: data.tableId, status: data.status});
+        void this.publish(venueId, event, {venueId, id: data.id, version: data.version, tableId: data.tableId, status: data.status}).catch(() => this.logger.warn('Order notification unavailable'));
     }
 
     emitTableRequestEvent(
@@ -96,6 +118,6 @@ export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
         event: 'table_request_created' | 'table_request_updated',
         data: unknown,
     ) {
-        this.server.to(`venue:${venueId}`).emit(event, data);
+        void this.publish(venueId, event, {venueId}).catch(() => this.logger.warn('Request notification unavailable'));
     }
 }

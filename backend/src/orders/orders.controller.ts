@@ -104,8 +104,8 @@ export class OrdersController {
 
     @Patch('venues/:venueId/orders/:orderId/fire-course')
     @UseGuards(VenueScopeGuard)
-    fireCourse(@CurrentVenue() scope: { venueId: string }, @Param('orderId') orderId: string, @Body('courseNumber') courseNumber: number) {
-        return this.ordersService.fireCourse(scope.venueId, orderId, courseNumber);
+    fireCourse(@CurrentVenue() scope: { venueId: string; role: string }, @CurrentUser() user: AuthenticatedUser, @Param('orderId') orderId: string, @Body('courseNumber') courseNumber: number) {
+        return this.ordersService.fireCourse(scope.venueId, orderId, courseNumber, user.id, scope.role);
     }
 
     @Post('venues/:venueId/orders')

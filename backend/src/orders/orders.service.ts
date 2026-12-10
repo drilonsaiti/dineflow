@@ -1,7 +1,7 @@
 import {availableAt, checkedCents, MAX_LINES, MAX_QUANTITY, selectOptions} from '../menu/order-selection';
 import {createHash} from 'node:crypto';
 import {cartVersion} from '../table-cart/cart-version';
-import {BadRequestException, ConflictException, GoneException, Injectable, NotFoundException,} from '@nestjs/common';
+import {BadRequestException, ConflictException, ForbiddenException, GoneException, Injectable, NotFoundException,} from '@nestjs/common';
 import {OrderStatus} from '@prisma/client';
 import {PrismaService} from '../prisma/prisma.service';
 import {PlaceOrderDto} from './dto/place-order.dto';
@@ -177,14 +177,16 @@ export class OrdersService {
             const order = await tx.order.findUnique({where: {id: orderId}});
             if (!order || order.venueId !== venueId) throw new NotFoundException('Order not found.');
 
-            // Marking SERVED is the one action that's claim-gated: a waiter can
-            // only serve a table they've claimed, so accountability for "who
-            // actually walked the food out" stays meaningful. Owners/managers
-            // bypass this — they're allowed to cover any table.
-            if (toStatus === OrderStatus.SERVED && !['OWNER', 'MANAGER'].includes(staffRole)) {
-                const assignment = await tx.staffTableAssignment.findUnique({where: {tableId: order.tableId}});
-                if (!assignment || assignment.userId !== staffUserId) {
-                    throw new BadRequestException('You can only mark orders served at a table you\'ve claimed.');
+            if (!['OWNER', 'MANAGER'].includes(staffRole)) {
+                if (toStatus === 'SERVED') {
+                    const claim = await tx.staffTableAssignment.findFirst({where: {venueId, tableId: order.tableId, userId: staffUserId}});
+                    if (staffRole !== 'STAFF' || !claim) throw new ForbiddenException('Dispatch requires your table claim.');
+                } else {
+                    if (toStatus === 'CANCELLED' || !['KITCHEN', 'BAR'].includes(staffRole)) throw new ForbiddenException('This action requires a manager.');
+                    const lines = await tx.orderItem.findMany({where: {orderId}, select: {menuItem: {select: {category: {select: {station: true}}}}}});
+                    if (!lines.length || lines.some(line => (line.menuItem.category.station ?? 'Kitchen').toUpperCase() !== staffRole)) {
+                        throw new ForbiddenException('This ticket includes another station.');
+                    }
                 }
             }
 
@@ -353,12 +355,17 @@ export class OrdersService {
         };
     }
 
-    async fireCourse(venueId: string, orderId: string, courseNumber: number) {
+    async fireCourse(venueId: string, orderId: string, courseNumber: number, userId: string, role: string) {
         const result = await this.prisma.withVenueScope(venueId, async (tx) => {
             await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId}::uuid AND "venueId" = ${venueId}::uuid FOR UPDATE`;
             const order = await tx.order.findUnique({ where: { id: orderId } });
             if (!order || order.venueId !== venueId) throw new NotFoundException('Order not found');
 
+            if (!['OWNER','MANAGER'].includes(role)) {
+                const claim = await tx.staffTableAssignment.findFirst({where: {venueId, tableId: order.tableId, userId}});
+                if (role !== 'STAFF' || !claim) throw new ForbiddenException('Firing a course requires your table claim.');
+            }
+            if (!Number.isInteger(courseNumber) || !await tx.orderItem.count({where: {orderId, courseNumber}})) throw new BadRequestException('Unknown course.');
             if (order.firedCourseNumbers.includes(courseNumber)) return {order, changed: false}; // already fired — idempotent
 
             const updated = await tx.order.update({

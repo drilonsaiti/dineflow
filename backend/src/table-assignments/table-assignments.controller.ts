@@ -1,3 +1,4 @@
+import {Roles} from '../common/roles.decorator';
 import {Body, Controller, Delete, Get, Param, Post, UseGuards} from '@nestjs/common';
 import {TableAssignmentsService} from './table-assignments.service';
 import {VenueScopeGuard} from '../common/venue-scope.guard';
@@ -17,6 +18,7 @@ export class TableAssignmentsController {
     }
 
     @Post()
+    @Roles(VenueRole.OWNER, VenueRole.MANAGER, VenueRole.STAFF)
     claim(
         @CurrentVenue() scope: { venueId: string },
         @Body('tableId') tableId: string,
@@ -26,6 +28,7 @@ export class TableAssignmentsController {
     }
 
     @Delete(':tableId')
+    @Roles(VenueRole.OWNER, VenueRole.MANAGER, VenueRole.STAFF)
     release(
         @CurrentVenue() scope: { venueId: string; role: VenueRole },
         @Param('tableId') tableId: string,
