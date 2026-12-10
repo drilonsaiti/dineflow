@@ -4,10 +4,11 @@ import {Roles} from '../common/roles.decorator';
 import {CurrentUser, CurrentVenue} from '../common/current-user.decorator';
 import {AuthenticatedUser} from '../auth/supabase-jwt.strategy';
 import {VenueRole} from '@prisma/client';
-import {IsIn} from 'class-validator';
+import {IsIn, IsUUID} from 'class-validator';
 import {BillingService} from "./biling.service";
 
 class CreateCheckoutDto {
+    @IsUUID() operation!: string;
     @IsIn(['PRO', 'BUSINESS'])
     plan!: 'PRO' | 'BUSINESS';
 }
@@ -25,7 +26,7 @@ export class BillingController {
         @Body() dto: CreateCheckoutDto,
         @CurrentUser() user: AuthenticatedUser,
     ) {
-        return this.billingService.createCheckoutSession(scope.venueId, dto.plan, user.email);
+        return this.billingService.createCheckoutSession(scope.venueId, dto.plan, user.email, dto.operation);
     }
 
     @Post('portal-session')

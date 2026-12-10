@@ -26,7 +26,7 @@ export class BillingService {
         return this.config.getOrThrow(key);
     }
 
-    async createCheckoutSession(venueId: string, plan: 'PRO' | 'BUSINESS', userEmail: string) {
+    async createCheckoutSession(venueId: string, plan: 'PRO' | 'BUSINESS', userEmail: string, operation: string) {
         const venue = await this.prisma.venue.findUniqueOrThrow({where: {id: venueId}});
         const frontendUrl = this.config.get('PUBLIC_APP_URL') ?? 'http://localhost:3000';
 
@@ -41,7 +41,7 @@ export class BillingService {
             subscription_data: {metadata: {venueId}},
             success_url: `${frontendUrl}/admin/${venueId}/settings?billing=success`,
             cancel_url: `${frontendUrl}/admin/${venueId}/settings?billing=cancelled`,
-        });
+        }, {idempotencyKey: `checkout:${venueId}:${plan}:${operation}`});
 
         return {url: session.url};
     }
@@ -73,56 +73,35 @@ export class BillingService {
             throw new BadRequestException(`Webhook signature verification failed: ${(err as Error).message}`);
         }
 
-        switch (event.type) {
-            case 'checkout.session.completed': {
-                const session = event.data.object as Stripe.Checkout.Session;
-                const venueId = session.metadata?.venueId;
-                if (venueId && session.customer && session.subscription) {
-                    await this.prisma.venue.update({
-                        where: {id: venueId},
-                        data: {
-                            stripeCustomerId: session.customer as string,
-                            stripeSubscriptionId: session.subscription as string,
-                        },
-                    });
-                }
-                break;
+        const checkout = event.type === 'checkout.session.completed' ? event.data.object : null;
+        const incoming = event.type === 'customer.subscription.created' || event.type === 'customer.subscription.updated' ||
+            event.type === 'customer.subscription.deleted' ? event.data.object : null;
+        const subscriptionId = incoming?.id ?? checkout?.subscription;
+        const venueId = (incoming ?? checkout)?.metadata?.venueId;
+        if (!venueId || typeof subscriptionId !== 'string') return {received: true};
+        await this.prisma.withVenueScope(venueId, async tx => {
+            await tx.$queryRaw`SELECT id FROM "Venue" WHERE id = ${venueId}::uuid FOR UPDATE`;
+            if (await tx.billingEvent.findUnique({where: {id: event.id}})) return;
+            const venue = await tx.venue.findUniqueOrThrow({where: {id: venueId}});
+            const sub = await this.stripe.subscriptions.retrieve(subscriptionId);
+            if (sub.metadata.venueId !== venueId || typeof sub.customer !== 'string' ||
+                (checkout && checkout.customer !== sub.customer) || (venue.stripeCustomerId && venue.stripeCustomerId !== sub.customer)) {
+                throw new BadRequestException('Subscription binding does not match the venue.');
             }
-            case 'customer.subscription.created':
-            case 'customer.subscription.updated': {
-                await this.syncSubscription(event.data.object as Stripe.Subscription);
-                break;
+            if (venue.stripeSubscriptionId && venue.stripeSubscriptionId !== sub.id) {
+                const previous = await this.stripe.subscriptions.retrieve(venue.stripeSubscriptionId);
+                if (previous.created >= sub.created || !['canceled', 'incomplete_expired', 'unpaid'].includes(previous.status)) return;
             }
-            case 'customer.subscription.deleted': {
-                const sub = event.data.object as Stripe.Subscription;
-                await this.prisma.venue.updateMany({
-                    where: {stripeSubscriptionId: sub.id},
-                    data: {plan: 'FREE', subscriptionStatus: 'CANCELLED', ...PLAN_LIMITS.FREE},
-                });
-                break;
-            }
-            default:
-                break; // ignore event types we don't act on
-        }
-
-        return {received: true};
-    }
-
-    private async syncSubscription(sub: Stripe.Subscription) {
-        const priceId = sub.items.data[0]?.price.id;
-        const plan =
-            priceId === this.config.get('STRIPE_PRICE_BUSINESS')
-                ? 'BUSINESS'
-                : priceId === this.config.get('STRIPE_PRICE_PRO')
-                    ? 'PRO'
-                    : 'FREE';
-
-        const subscriptionStatus =
-            sub.status === 'active' ? 'ACTIVE' : sub.status === 'past_due' ? 'PAST_DUE' : 'TRIALING';
-
-        await this.prisma.venue.updateMany({
-            where: {stripeSubscriptionId: sub.id},
-            data: {plan, subscriptionStatus, ...PLAN_LIMITS[plan]},
+            const price = sub.items.data[0]?.price.id;
+            const eligible = ['active','trialing','past_due'].includes(sub.status);
+            const plan = eligible && price === this.config.get('STRIPE_PRICE_BUSINESS') ? 'BUSINESS'
+                : eligible && price === this.config.get('STRIPE_PRICE_PRO') ? 'PRO' : 'FREE';
+            const subscriptionStatus = sub.status === 'past_due' ? 'PAST_DUE' : sub.status === 'trialing' ? 'TRIALING'
+                : sub.status === 'active' ? 'ACTIVE' : 'CANCELLED';
+            await tx.venue.update({where: {id: venueId}, data: {stripeSubscriptionId: sub.id, stripeCustomerId: sub.customer,
+                plan, subscriptionStatus, ...PLAN_LIMITS[plan]}});
+            await tx.billingEvent.create({data: {id: event.id}});
         });
+        return {received: true};
     }
 }

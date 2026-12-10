@@ -1,4 +1,5 @@
 'use client';
+import {checkoutKey} from '@/lib/checkout-key';
 
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {api} from '@/lib/api';
@@ -24,9 +25,9 @@ export function useUpdateVenueSettings(venueId: string) {
 
 export function useCreateCheckoutSession(venueId: string) {
     return useMutation({
-        mutationFn: (plan: 'PRO' | 'BUSINESS') => api.post<{
+        mutationFn: async (plan: 'PRO' | 'BUSINESS') => api.post<{
             url: string
-        }>(`/venues/${venueId}/billing/checkout-session`, {plan}),
+        }>(`/venues/${venueId}/billing/checkout-session`, {plan, operation: await checkoutKey('billing:' + venueId, [plan, new Date().toISOString().slice(0, 10)])}),
     });
 }
 

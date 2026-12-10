@@ -608,3 +608,8 @@ model PrintJob {
 
   @@index([venueId, status, createdAt])
 }
+
+model BillingEvent {
+  id String @id
+  appliedAt DateTime @default(now())
+}
