@@ -2,6 +2,11 @@ import {Injectable} from '@nestjs/common';
 import {OrderStatus} from '@prisma/client';
 import {PrismaService} from '../prisma/prisma.service';
 
+function csvText(value: string) {
+    const literal = /^\s*[=+@-]|^[\t\r\n]/u.test(value) ? "'" + value : value;
+    return '"' + literal.replace(/"/g, '""') + '"';
+}
+
 function startOfDay(d = new Date()) {
     const x = new Date(d);
     x.setHours(0, 0, 0, 0);
@@ -280,28 +285,18 @@ export class AnalyticsService {
                 take: MAX_ROWS,
             });
 
-            const rows = [['Order #', 'Date', 'Table', 'Status', 'Items', 'Total', 'Customer name'].join(',')];
-
+            const currencies = new Set(orders.map(order => order.currency ?? 'unrecorded'));
+            const mixed = currencies.size > 1;
+            const unit = mixed ? 'amount and currency' : [...currencies][0] ?? 'amount';
+            const rows = [['Order #', 'Date', 'Table', 'Status', 'Items', `Total (${unit})`, 'Customer name'].map(csvText).join(',')];
             for (const order of orders) {
-                const itemsSummary = order.items
-                    .map((i) => `${i.quantity}x ${i.menuItem.name}`)
-                    .join('; ')
-                    .replace(/"/g, '""'); // escape embedded quotes for CSV safety
-
-                rows.push(
-                    [
-                        order.dailyNumber,
-                        order.createdAt.toISOString(),
-                        order.table.label,
-                        order.status,
-                        `"${itemsSummary}"`,
-                        (order.totalCents / 100).toFixed(2),
-                        order.customerName ?? '',
-                    ].join(','),
-                );
+                const items = order.items.map(item => `${item.quantity}x ${item.menuItem.name}`).join('; ');
+                const amount = (order.totalCents / 100).toFixed(2);
+                rows.push([order.dailyNumber, csvText(order.createdAt.toISOString()), csvText(order.table.label),
+                    csvText(order.status), csvText(items), mixed ? csvText(amount + ' ' + (order.currency ?? 'unrecorded')) : amount,
+                    csvText(order.customerName ?? '')].join(','));
             }
-
-            return rows.join('\n');
+            return rows.join('\r\n');
         });
     }
 
