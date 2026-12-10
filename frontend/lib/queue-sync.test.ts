@@ -1,5 +1,5 @@
 import {EventEmitter} from 'node:events';
-import {test} from 'node:test';
+import {test} from 'vitest';
 import assert from 'node:assert/strict';
 import {subscribeQueue} from './queue-sync';
 

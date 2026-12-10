@@ -8,10 +8,9 @@ const prisma = new PrismaClient();
 // your project (sign up once via the frontend, then copy your user id from
 // Supabase's Auth table) so the venue is owned by an account you can log in
 // as.
-const SEED_USER_ID = '106e57c5-a328-4bcb-af2c-8debbb67cc62';
-const SEED_USER_EMAIL = 'drilon-saiti@hotmail.com';
-
 async function main() {
+    const {SEED_USER_ID, SEED_USER_EMAIL} = process.env;
+    if (!SEED_USER_ID || !SEED_USER_EMAIL) throw new Error('Set SEED_USER_ID and SEED_USER_EMAIL to the intended development owner.');
     await prisma.user.upsert({
         where: {id: SEED_USER_ID},
         update: {},
