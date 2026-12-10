@@ -534,6 +534,8 @@ enum TableSessionStatus {
 }
 
 model TableSession {
+  pairingHash      String?
+  pairingExpiresAt DateTime?
   orders Order[]
   cart TableCartItem[]
   requests TableRequest[]

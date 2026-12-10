@@ -47,7 +47,7 @@ async function requestBlob(path: string): Promise<Blob> {
 }
 
 export const api = {
-    get: <T>(path: string) => request<T>(path),
+    get: <T>(path: string, headers?: HeadersInit) => request<T>(path, {headers}),
     post: <T>(path: string, body?: unknown) =>
         request<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }),
     patch: <T>(path: string, body?: unknown) =>

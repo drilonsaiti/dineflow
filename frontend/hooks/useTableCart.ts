@@ -23,6 +23,7 @@ export function useTableCart(tableToken: string) {
     return useQuery({
         queryKey: queryKeys.tableCart(tableToken),
         queryFn: () => api.get<SharedCartLine[]>(`/public/table-cart/${tableToken}?session=${getSessionToken(tableToken) ?? ''}`),
+        enabled: Boolean(getSessionToken(tableToken)),
         refetchInterval: 3000,
     });
 }

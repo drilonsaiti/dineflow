@@ -1,5 +1,7 @@
 'use client';
 
+import {StaffPairingCode} from '@/components/VisitPairing';
+
 import {use, useState} from 'react';
 import {ArrowUpRight, Check, Users, X} from 'lucide-react';
 import {useTables} from '@/hooks/useTables';
@@ -80,6 +82,7 @@ export default function TablesLivePage({params}: { params: Promise<{ venueId: st
                                     <button onClick={() => claimMutation.mutate(table.id)} className="rounded-lg border border-hairline px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-card dark:border-gray-700 dark:text-white dark:hover:bg-gray-800">Claim</button>
                                 )}
                             </div>
+                            <StaffPairingCode venueId={venueId} tableId={table.id}/>
                             <a href={`/admin/${venueId}/take-order/${table.id}`} className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-active dark:bg-[#c5ef7c] dark:text-[#191b19] dark:hover:bg-[#d4f69a]">Take order <ArrowUpRight className="h-4 w-4"/></a>
                         </div>
                     );

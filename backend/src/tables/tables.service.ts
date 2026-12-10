@@ -1,3 +1,4 @@
+import {createHash, randomBytes} from 'node:crypto';
 import {BadRequestException, GoneException, Injectable, NotFoundException,} from '@nestjs/common';
 import {PrismaClient, TableSession} from '@prisma/client';
 import {ConfigService} from '@nestjs/config';
@@ -256,6 +257,40 @@ export class TablesService {
                 expiresAt: new Date(Date.now() + 4 * 60 * 60 * 1000), // 4h backstop
             },
         });
+    }
+
+    async issuePairingCode(tableId: string, venueId: string) {
+        return this.prisma.withVenueScope(venueId, async tx => {
+            const visit = await this.getOrCreateSession(tableId, venueId, tx);
+            const code = randomBytes(5).toString('hex').toUpperCase();
+            const expiresAt = new Date(Date.now() + 10 * 60_000);
+            const pairingHash = createHash('sha256').update(code).digest('hex');
+            await tx.tableSession.update({where: {id: visit.id}, data: {pairingHash, pairingExpiresAt: expiresAt}});
+            return {code, expiresAt};
+        });
+    }
+
+    async pair(tableToken: string, code: string) {
+        const table = await this.resolveByToken(tableToken);
+        return this.prisma.withVenueScope(table.venueId, async tx => {
+            await this.lockTable(tx, table.id, table.venueId);
+            const now = new Date();
+            const visit = await tx.tableSession.findFirst({
+                where: {tableId: table.id, venueId: table.venueId, status: 'ACTIVE',
+                    pairingHash: createHash('sha256').update(code.toUpperCase()).digest('hex'),
+                    pairingExpiresAt: {gt: now}, OR: [{expiresAt: null}, {expiresAt: {gt: now}}]},
+                select: {sessionToken: true},
+            });
+            if (!visit) throw new GoneException('This code has expired or is incorrect. Ask your server for a new code.');
+            return visit;
+        });
+    }
+
+    async isPaired(tableId: string, venueId: string, token?: string) {
+        if (!token) return false;
+        const count = await this.prisma.tableSession.count({where: {tableId, venueId, sessionToken: token, status: 'ACTIVE',
+            OR: [{expiresAt: null}, {expiresAt: {gt: new Date()}}]}});
+        return count === 1;
     }
 
     async lockTable(tx: PrismaClient, tableId: string, venueId: string) {

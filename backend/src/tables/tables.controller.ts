@@ -1,4 +1,6 @@
-import {Body, Controller, Delete, Get, Param, Patch, Post, Res, UseGuards,} from '@nestjs/common';
+import {Matches} from 'class-validator';
+import {Throttle} from '@nestjs/throttler';
+import {Body, Controller, Delete, Get, Headers, Param, Patch, Post, Res, UseGuards,} from '@nestjs/common';
 import {Response} from 'express';
 import {TablesService} from './tables.service';
 import {CreateAreaDto, CreateTableDto, UpdateTableDto} from './dto/table.dto';
@@ -8,10 +10,21 @@ import {CurrentVenue} from '../common/current-user.decorator';
 import {Public} from '../auth/public.decorator';
 import {VenueRole} from '@prisma/client';
 
+class PairTableDto {
+    @Matches(/^[0-9a-f]{10}$/i)
+    code!: string;
+}
+
 @Controller('venues/:venueId')
 @UseGuards(VenueScopeGuard)
 export class TablesController {
     constructor(private readonly tablesService: TablesService) {
+    }
+
+    @Post('tables/:tableId/pairing-code')
+    @Roles(VenueRole.OWNER, VenueRole.MANAGER, VenueRole.STAFF)
+    issuePairingCode(@CurrentVenue() scope: {venueId: string}, @Param('tableId') tableId: string) {
+        return this.tablesService.issuePairingCode(tableId, scope.venueId);
     }
 
     @Get('areas')
@@ -115,10 +128,16 @@ export class PublicTablesController {
     }
 
     @Public()
+    @Throttle({default: {limit: 8, ttl: 60000}})
+    @Post(':token/pair')
+    pair(@Param('token') token: string, @Body() dto: PairTableDto) {
+        return this.tablesService.pair(token, dto.code);
+    }
+
+    @Public()
     @Get(':token')
-    async resolve(@Param('token') token: string) {
+    async resolve(@Param('token') token: string, @Headers('x-table-session') session?: string) {
         const table = await this.tablesService.resolveByToken(token);
-        const session = await this.tablesService.getOrCreateSession(table.id, table.venueId);
         return {
             table: {id: table.id, label: table.label},
             venue: {
@@ -132,7 +151,7 @@ export class PublicTablesController {
                 supportedLanguages: table.venue.supportedLanguages,
             },
             area: table.area ? {name: table.area.name} : null,
-            sessionToken: session.sessionToken,
+            paired: session ? await this.tablesService.isPaired(table.id, table.venueId, session) : false,
         };
     }
 }

@@ -8,6 +8,7 @@ import {Globe, Receipt} from 'lucide-react';
 import {formatCents} from '@/lib/money';
 import {CartProvider, useCart} from '@/components/CartContext';
 import {HeaderCartLink} from '@/components/HeadCartLink';
+import {VisitPairing} from '@/components/VisitPairing';
 import {ThemeToggle} from '@/components/ThemeToggle';
 import {useOnlineStatus} from '@/lib/online-status';
 import {useTableInfo} from '@/hooks/useTableInfo';
@@ -41,7 +42,7 @@ export interface TableInfo {
     area: {
         name: string;
     } | null;
-    sessionToken: string;
+    paired: boolean;
 }
 
 const VenueCurrencyContext = createContext<string>('USD');
@@ -129,6 +130,7 @@ function TableLayoutContent({
     const online = useOnlineStatus();
     const t = useTranslations();
 
+    const pathname = usePathname();
     const {data: info, error} = useTableInfo(token);
 
     if (error) {
@@ -243,7 +245,8 @@ function TableLayoutContent({
                             )}
 
                             <main className="mx-auto max-w-2xl">
-                                {children}
+                                {!info.paired && <VisitPairing token={token}/>}
+                                {(info.paired || pathname === `/r/${venueSlug}/t/${token}`) && children}
                             </main>
 
                             <CartBar

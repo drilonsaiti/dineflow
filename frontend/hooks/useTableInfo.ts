@@ -1,22 +1,15 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
-import { setSessionToken } from '@/lib/session';
+import { getSessionToken } from '@/lib/session';
 
 export function useTableInfo(token: string) {
-    const query = useQuery({
+    return useQuery({
         queryKey: queryKeys.tableInfo(token),
-        queryFn: () => api.get<any>(`/public/tables/${token}`),
+        queryFn: () => api.get<any>(`/public/tables/${token}`, {'X-Table-Session': getSessionToken(token) ?? ''}),
         retry: false, // a deactivated/unrecognized table won't fix itself on retry
-        staleTime: Infinity,
+        refetchInterval: 15000,
     });
-
-    useEffect(() => {
-        if (query.data?.sessionToken) setSessionToken(token, query.data.sessionToken);
-    }, [query.data, token]);
-
-    return query;
 }
