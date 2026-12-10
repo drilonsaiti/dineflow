@@ -323,6 +323,8 @@ enum OrderStatus {
 }
 
 model Order {
+  businessDate DateTime? @db.Date
+  @@unique([venueId, businessDate, dailyNumber])
   printJob PrintJob?
   checkoutKey String? @db.Uuid
   checkoutSignature String?

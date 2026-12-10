@@ -11,7 +11,7 @@ import {useFireCourse} from "@/hooks/useOrders";
 export function OrderCard({
                               order,
                               currency,
-                              lateThresholdMinutes,
+                              lateThresholdMinutes, now,
                               onAdvance,
                               onCancel,
                               onFireCourse,
@@ -19,22 +19,13 @@ export function OrderCard({
                           }: {
     order: StaffOrder;
     currency: string;
-    lateThresholdMinutes: number;
+    lateThresholdMinutes: number; now: number;
     onAdvance: (toStatus: any) => void;
     onCancel?: () => void;
     onFireCourse?: (courseNumber: number) => void;
     canServe?: boolean; canPrepare?: boolean;
 }) {
-    // Re-render every 30s so elapsed time and the "late" flag stay accurate
-    // without needing a new order event.
-    const [, forceTick] = useState(0);
-
-    useEffect(() => {
-        const id = setInterval(() => forceTick((n) => n + 1), 30000);
-        return () => clearInterval(id);
-    }, []);
-
-    const isLate = elapsedMinutes(order.createdAt) >= lateThresholdMinutes;
+    const isLate = ['RECEIVED','VIEWED','PREPARING'].includes(order.status) && elapsedMinutes(order.createdAt, now) >= lateThresholdMinutes;
     const next = NEXT[order.status];
     const prev = PREV[order.status];
 
@@ -80,7 +71,7 @@ export function OrderCard({
                             isLate ? 'text-error' : 'text-muted'
                         }`}
                     >
-                        {formatElapsed(order.createdAt)}
+                        {formatElapsed(order.createdAt, now)}
                     </span>
 
                     {onCancel && <button

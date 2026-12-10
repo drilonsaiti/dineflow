@@ -89,7 +89,7 @@ export class VenuesService {
             currency: venue.currency,
             taxRatePercent: venue.taxRatePercent,
             taxInclusive: venue.taxInclusive,
-            timezone: venue.timezone,
+            timezone: venue.timezone, lateOrderThresholdMinutes: venue.lateOrderThresholdMinutes, serverNow: new Date().toISOString(),
             plan: venue.plan,
             autoPrintTickets: venue.autoPrintTickets,
             supportedLanguages: venue.supportedLanguages,

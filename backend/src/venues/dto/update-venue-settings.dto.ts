@@ -1,3 +1,4 @@
+import {IsTimeZone} from 'class-validator';
 import {SUPPORTED_CURRENCIES} from '../supported-currencies';
 import {
     IsArray,
@@ -31,7 +32,7 @@ export class UpdateVenueSettingsDto {
     currency?: string;
 
     @IsOptional()
-    @IsString()
+    @IsTimeZone()
     timezone?: string;
 
     @IsOptional()

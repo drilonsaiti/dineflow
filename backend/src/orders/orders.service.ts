@@ -1,3 +1,4 @@
+import {venueDate} from '../common/venue-day';
 import {availableAt, checkedCents, MAX_LINES, MAX_QUANTITY, selectOptions} from '../menu/order-selection';
 import {createHash} from 'node:crypto';
 import {cartVersion} from '../table-cart/cart-version';
@@ -513,8 +514,8 @@ export class OrdersService {
             }
         }
 
-        const startOfDay = new Date();
-        startOfDay.setHours(0, 0, 0, 0);
+        const createdAt = new Date();
+        const startOfDay = venueDate(venueTax.timezone, createdAt);
         await tx.$executeRaw`
       INSERT INTO "DailyOrderCounter" ("venueId", "day", "lastValue")
       VALUES (${venueId}, ${startOfDay}, 1)
@@ -527,7 +528,7 @@ export class OrdersService {
             data: {
                 venueId,
                 tableId,
-                dailyNumber: counterRow.lastValue,
+                dailyNumber: counterRow.lastValue, businessDate: startOfDay, createdAt,
                 checkoutKey: extras.checkoutKey, checkoutSignature: extras.signature,
                 sessionId: extras.sessionId,
                 currency: venueTax.currency,

@@ -1,3 +1,4 @@
+import {IsTimeZone} from 'class-validator';
 import {SUPPORTED_CURRENCIES} from '../supported-currencies';
 import {IsIn, IsHexColor, IsOptional, IsString, Matches, MaxLength} from 'class-validator';
 
@@ -27,6 +28,6 @@ export class CreateVenueDto {
     currency?: string;
 
     @IsOptional()
-    @IsString()
+    @IsTimeZone()
     timezone?: string;
 }

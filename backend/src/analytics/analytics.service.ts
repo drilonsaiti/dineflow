@@ -1,3 +1,4 @@
+import {venueDate,localMidnight} from '../common/venue-day';
 import {Injectable} from '@nestjs/common';
 import {OrderStatus} from '@prisma/client';
 import {PrismaService} from '../prisma/prisma.service';
@@ -5,19 +6,6 @@ import {PrismaService} from '../prisma/prisma.service';
 function csvText(value: string) {
     const literal = /^\s*[=+@-]|^[\t\r\n]/u.test(value) ? "'" + value : value;
     return '"' + literal.replace(/"/g, '""') + '"';
-}
-
-function startOfDay(d = new Date()) {
-    const x = new Date(d);
-    x.setHours(0, 0, 0, 0);
-    return x;
-}
-
-function startOfWeek(d = new Date()) {
-    const x = startOfDay(d);
-    const day = x.getDay(); // 0 = Sunday
-    x.setDate(x.getDate() - day);
-    return x;
 }
 
 @Injectable()
@@ -38,8 +26,10 @@ export class AnalyticsService {
 
     async getSummary(venueId: string) {
         return this.prisma.withVenueScope(venueId, async (tx) => {
-            const today = startOfDay();
-            const weekStart = startOfWeek();
+            const {timezone} = await tx.venue.findUniqueOrThrow({where: {id: venueId}, select: {timezone:true}});
+            const civil = venueDate(timezone);
+            const today = localMidnight(civil, timezone);
+            const weekStart = localMidnight(new Date(+civil - civil.getUTCDay() * 86400000), timezone);
             const completedFilter = {status: {notIn: [OrderStatus.CANCELLED]}};
 
             const [todayAgg, weekAgg] = await Promise.all([
@@ -200,11 +190,9 @@ export class AnalyticsService {
 
     async getZReport(venueId: string, date?: Date) {
         const venue = await this.prisma.venue.findUniqueOrThrow({where: {id: venueId}});
-        const day = date ?? new Date();
-        const start = new Date(day);
-        start.setHours(0, 0, 0, 0);
-        const end = new Date(start);
-        end.setDate(end.getDate() + 1);
+        const civil = date ?? venueDate(venue.timezone);
+        const start = localMidnight(civil, venue.timezone);
+        const end = localMidnight(new Date(+civil + 86400000), venue.timezone);
 
         return this.prisma.withVenueScope(venueId, async (tx) => {
             const [nonCancelled, cancelled, bestSeller, busiestHourRow] = await Promise.all([
@@ -222,7 +210,7 @@ export class AnalyticsService {
                     take: 1,
                 }),
                 tx.$queryRaw<{ hour: number; count: bigint }[]>`
-          SELECT EXTRACT(HOUR FROM "createdAt")::int AS hour, COUNT(*)::bigint AS count
+          SELECT EXTRACT(HOUR FROM ("createdAt" AT TIME ZONE 'UTC' AT TIME ZONE ${venue.timezone}))::int AS hour, COUNT(*)::bigint AS count
           FROM "Order"
           WHERE "venueId" = ${venueId}::uuid AND "createdAt" >= ${start} AND "createdAt" < ${end} AND "status" != 'CANCELLED'
           GROUP BY hour ORDER BY count DESC LIMIT 1
@@ -251,7 +239,7 @@ export class AnalyticsService {
             }
 
             return {
-                date: start.toISOString().slice(0, 10),
+                date: civil.toISOString().slice(0, 10),
                 currency: venue.currency,
                 ordersCount,
                 cancelledCount: cancelled,

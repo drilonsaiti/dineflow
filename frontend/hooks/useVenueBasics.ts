@@ -15,6 +15,8 @@ interface VenueBasics {
     taxRatePercent: number | null;
     taxInclusive: boolean;
     timezone: string;
+    lateOrderThresholdMinutes: number;
+    serverNow: string;
     plan: string;
     autoPrintTickets: boolean;
     supportedLanguages: string[];
@@ -26,7 +28,8 @@ interface VenueBasics {
 export function useVenueBasics(venueId: string) {
     return useQuery({
         queryKey: queryKeys.venueBasics(venueId),
-        queryFn: () => api.get<VenueBasics>(`/venues/${venueId}/basics`),
+        queryFn: async () => ({...await api.get<VenueBasics>(`/venues/${venueId}/basics`), receivedAt: performance.now()}),
+        refetchInterval: 60000,
         staleTime: 5 * 60_000,
     });
 }

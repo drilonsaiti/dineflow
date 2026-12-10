@@ -25,6 +25,7 @@ import {
 import {Checkbox} from '@/components/ui/Checkbox';
 import {TableRequestsPanel} from '@/components/TableRequestsPanel';
 import {OrderCard} from '@/components/OrderCard';
+import {useServiceClock} from '@/hooks/useServiceClock';
 import {useVenueCurrency} from '@/hooks/useVenueCurrency';
 import {ScreenAwake} from '@/components/ScreenAwake';
 import {PrinterAttention} from '@/components/PrinterAttention';
@@ -86,7 +87,7 @@ const COLUMNS: {
 ];
 
 // Configurable "sitting too long" threshold.
-const LATE_THRESHOLD_MINUTES = 10;
+
 
 export default function StaffDashboardPage({
                                                params,
@@ -110,6 +111,7 @@ export default function StaffDashboardPage({
         station || undefined,
     );
 
+    const {now,threshold} = useServiceClock(venueId);
     const currency = useVenueCurrency(venueId);
     const [audioError, setAudioError] = useState(false);
     const {data: membership} = useMyMembership(venueId);
@@ -453,8 +455,9 @@ export default function StaffDashboardPage({
                                                                     currency={
                                                                         currency
                                                                     }
+                                                                    now={now}
                                                                     lateThresholdMinutes={
-                                                                        LATE_THRESHOLD_MINUTES
+                                                                        threshold
                                                                     }
                                                                     onAdvance={(
                                                                         to,

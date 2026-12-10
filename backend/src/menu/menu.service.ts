@@ -1,3 +1,4 @@
+import {venueDate,localMidnight} from '../common/venue-day';
 import {availableAt} from './order-selection';
 import {Prisma} from '@prisma/client';
 import {BadRequestException, Inject, Injectable, NotFoundException} from '@nestjs/common';
@@ -297,8 +298,7 @@ export class MenuService {
         if (!venue) throw new NotFoundException('Venue not found');
 
         const result = await this.prisma.withVenueScope(venue.id, async (tx) => {
-            const startOfDay = new Date();
-            startOfDay.setHours(0, 0, 0, 0);
+            const startOfDay = localMidnight(venueDate(venue.timezone), venue.timezone);
             const categories = await tx.menuCategory.findMany({
                 where: { venueId: venue.id },
                 orderBy: { displayOrder: 'asc' },
