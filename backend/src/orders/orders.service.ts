@@ -88,7 +88,7 @@ export class OrdersService {
         this.gateway.emitOrderEvent(table.venueId, 'order_created', result.order);
         if (result.stockChanged) await this.menuService.invalidatePublicMenuCache(table.venueId);
         this.printer.printOrderTicket(table.venueId, result.order.id).catch(() => {});
-        return result.order;
+        return {id: result.order.id, dailyNumber: result.order.dailyNumber, status: result.order.status};
     }
 
 
@@ -336,21 +336,21 @@ export class OrdersService {
      * table is picked directly, and the acting staff member is attributed
      * on the order for accountability. */
     async placeOrderAsStaff(venueId: string, dto: StaffPlaceOrderDto, staffUserId: string) {
-        return this.prisma.withVenueScope(venueId, async (tx) => {
+        const {order, stockChanged} = await this.prisma.withVenueScope(venueId, async (tx) => {
             const table = await tx.table.findUnique({ where: { id: dto.tableId } });
             if (!table || table.venueId !== venueId) throw new NotFoundException('Table not found');
             if (!table.isActive) throw new BadRequestException('This table is not active.');
 
-            const { order, stockChanged } = await this.buildAndCreateOrder(tx, venueId, table.id, dto.items, {
+            return this.buildAndCreateOrder(tx, venueId, table.id, dto.items, {
                 customerName: dto.customerName,
                 note: dto.note,
                 placedByUserId: staffUserId,
             });
 
-            this.gateway.emitOrderEvent(venueId, 'order_created', order);
-            if (stockChanged) await this.menuService.invalidatePublicMenuCache(venueId);
-            return order;
         });
+        this.gateway.emitOrderEvent(venueId, 'order_created', order);
+        if (stockChanged) await this.menuService.invalidatePublicMenuCache(venueId);
+        return order;
     }
 
     /** The single place order pricing/availability/stock/tax logic lives —
@@ -453,7 +453,11 @@ export class OrdersService {
                 items: { create: itemsData },
                 statusEvents: { create: { status: OrderStatus.RECEIVED, changedByUserId: extras.placedByUserId } },
             },
-            include: { items: true, table: true },
+            include: {
+                items: {include: {menuItem: {include: {category: true}}, modifiers: {include: {modifierOption: true}}}},
+                table: true,
+                statusEvents: {orderBy: {changedAt: 'desc'}, take: 1, include: {changedBy: {select: {fullName: true, email: true}}}},
+            },
         });
 
         let stockChanged = false;
