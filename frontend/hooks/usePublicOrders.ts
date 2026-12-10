@@ -24,8 +24,8 @@ export function usePlaceOrder(tableToken: string) {
 
 export function useOrderTracking(orderId: string, tableToken: string) {
     return useQuery({
-        queryKey: queryKeys.publicOrder(orderId),
-        queryFn: () => api.get<any>(`/public/orders/${orderId}?table=${tableToken}`),
+        queryKey: [...queryKeys.publicOrder(orderId), getSessionToken(tableToken)],
+        queryFn: () => api.get<any>(`/public/orders/${orderId}?table=${tableToken}`, {'X-Table-Session': getSessionToken(tableToken) ?? ''}),
         refetchInterval: (query) => {
             const status = query.state.data?.status;
             return status && ['SERVED', 'CANCELLED'].includes(status) ? false : 4000;
@@ -36,7 +36,7 @@ export function useOrderTracking(orderId: string, tableToken: string) {
 export function useSubmitFeedback(orderId: string) {
     return useMutation({
         mutationFn: ({ tableToken, rating, comment }: { tableToken: string; rating: number; comment?: string }) =>
-            api.post(`/public/orders/${orderId}/feedback`, { tableToken, rating, comment }),
+            api.post(`/public/orders/${orderId}/feedback`, { tableToken, sessionToken: getSessionToken(tableToken), rating, comment }),
     });
 }
 

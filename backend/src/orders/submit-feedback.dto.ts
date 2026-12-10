@@ -1,8 +1,11 @@
-import {IsInt, IsOptional, IsString, Max, Min} from 'class-validator';
+import {IsInt, IsOptional, IsString, Max, MaxLength, Min} from 'class-validator';
 
 export class SubmitFeedbackDto {
     @IsString()
     tableToken!: string;
+
+    @IsString()
+    sessionToken!: string;
 
     @IsInt()
     @Min(1)
@@ -11,5 +14,6 @@ export class SubmitFeedbackDto {
 
     @IsOptional()
     @IsString()
+    @MaxLength(1000)
     comment?: string;
 }

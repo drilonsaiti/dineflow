@@ -123,23 +123,17 @@ export class OrdersService {
     }
 
     /** Polled by the customer's tracking screen every few seconds (section 11). */
-    async getForCustomer(orderId: string, tableToken: string) {
-        const order = await this.prisma.order.findUnique({
-            where: {id: orderId},
-            include: {
-                items: {include: {menuItem: true, modifiers: {include: {modifierOption: true}}}},
-                table: true,
-                statusEvents: {
-                    orderBy: {changedAt: 'desc'},
-                    take: 1,
-                    include: {changedBy: {select: {id: true, email: true, fullName: true}}},
-                },
-            },
+    async getForCustomer(orderId: string, tableToken: string, sessionToken: string) {
+        const table = await this.tablesService.resolveByToken(tableToken);
+        return this.prisma.withVenueScope(table.venueId, async tx => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
+            const receipt = await tx.order.findFirst({where: {id: orderId, sessionId: visit.id, venueId: table.venueId}, select: {
+                id: true, status: true, dailyNumber: true, totalCents: true, currency: true, customerName: true,
+                items: {select: {id: true, quantity: true, lineTotalCents: true, note: true, menuItem: {select: {name: true}}}},
+            }});
+            if (!receipt) throw new NotFoundException('Order not found.');
+            return receipt;
         });
-        if (!order || order.table.token !== tableToken) {
-            throw new NotFoundException('Order not found.');
-        }
-        return order;
     }
 
     // ---------- Staff-facing (authenticated, venue-scoped) ----------
@@ -254,15 +248,15 @@ export class OrdersService {
     }
 
     async submitFeedback(orderId: string, dto: SubmitFeedbackDto) {
-        const order = await this.prisma.order.findUnique({where: {id: orderId}, include: {table: true}});
-        if (!order || order.table.token !== dto.tableToken) throw new NotFoundException('Order not found.');
-        if (order.status !== OrderStatus.SERVED) {
-            throw new BadRequestException('You can rate your order once it has been served.');
-        }
-        return this.prisma.orderFeedback.upsert({
-            where: {orderId},
-            update: {rating: dto.rating, comment: dto.comment},
-            create: {orderId, rating: dto.rating, comment: dto.comment},
+        const table = await this.tablesService.resolveByToken(dto.tableToken);
+        return this.prisma.withVenueScope(table.venueId, async tx => {
+            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, dto.sessionToken);
+            const order = await tx.order.findFirst({where: {id: orderId, sessionId: visit.id, venueId: table.venueId}, select: {status: true}});
+            if (!order) throw new NotFoundException('Order not found.');
+            if (order.status !== OrderStatus.SERVED) throw new BadRequestException('You can rate your order once it has been served.');
+            await tx.orderFeedback.upsert({where: {orderId}, update: {rating: dto.rating, comment: dto.comment},
+                create: {orderId, rating: dto.rating, comment: dto.comment}});
+            return {received: true};
         });
     }
 

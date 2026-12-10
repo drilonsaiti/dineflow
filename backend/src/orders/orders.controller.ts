@@ -43,8 +43,8 @@ export class OrdersController {
 
     @Public()
     @Get('public/orders/:orderId')
-    trackOrder(@Param('orderId') orderId: string, @Query('table') tableToken: string) {
-        return this.ordersService.getForCustomer(orderId, tableToken);
+    trackOrder(@Param('orderId') orderId: string, @Query('table') tableToken: string, @Headers('x-table-session') session: string) {
+        return this.ordersService.getForCustomer(orderId, tableToken, session);
     }
 
     // ----- Staff dashboard (authenticated, venue-scoped) -----

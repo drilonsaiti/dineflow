@@ -60,6 +60,7 @@ export class VenuesService {
     async listForUser(userId: string) {
         return this.prisma.venue.findMany({
             where: {memberships: {some: {userId}}},
+            select: {id: true, slug: true, name: true},
             orderBy: {createdAt: 'desc'},
         });
     }

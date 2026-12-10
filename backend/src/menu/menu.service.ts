@@ -293,7 +293,7 @@ export class MenuService {
         const cached = await this.cache.get(cacheKey);
         if (cached) return cached;
 
-        const venue = await this.prisma.venue.findUnique({ where: { slug: venueSlug } });
+        const venue = await this.prisma.venue.findUnique({where: {slug: venueSlug}, select: {id: true, slug: true, name: true, currency: true, timezone: true, logoUrl: true, brandColor: true, taxInclusive: true, taxRatePercent: true, supportedLanguages: true}});
         if (!venue) throw new NotFoundException('Venue not found');
 
         const result = await this.prisma.withVenueScope(venue.id, async (tx) => {
