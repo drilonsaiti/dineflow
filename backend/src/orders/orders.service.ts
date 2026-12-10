@@ -1,3 +1,4 @@
+import {availableAt, checkedCents, MAX_LINES, MAX_QUANTITY, selectOptions} from '../menu/order-selection';
 import {createHash} from 'node:crypto';
 import {cartVersion} from '../table-cart/cart-version';
 import {BadRequestException, ConflictException, GoneException, Injectable, NotFoundException,} from '@nestjs/common';
@@ -437,6 +438,11 @@ export class OrdersService {
             locationFlagged?: boolean;
         },
     ) {
+        if (!itemsInput.length || itemsInput.length > MAX_LINES) throw new BadRequestException('Order has too many or too few lines.');
+        if (itemsInput.some(line => !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > MAX_QUANTITY)) {
+            throw new BadRequestException('Order quantity is outside the supported range.');
+        }
+        const venueTax = await tx.venue.findUniqueOrThrow({ where: { id: venueId }, select: { timezone: true, currency: true, taxRatePercent: true, taxInclusive: true } });
         const menuItemIds = itemsInput.map((i) => i.menuItemId);
         const menuItems = await tx.menuItem.findMany({
             where: { id: { in: menuItemIds }, venueId },
@@ -452,7 +458,7 @@ export class OrdersService {
         for (const id of [...demand.keys()].sort()) {
             const item: any = menuItemsById.get(id);
             const quantity = demand.get(id)!;
-            let available = item?.isAvailable;
+            let available = item?.isAvailable && !item.takeawayOnly && availableAt(item.availableFrom, item.availableTo, venueTax.timezone);
             if (available && item.stockCount != null) {
                 const reserved = await tx.menuItem.updateMany({
                     where: {id, venueId, isAvailable: true, stockCount: {gte: quantity}},
@@ -473,16 +479,11 @@ export class OrdersService {
         let totalCents = 0;
         const itemsData = itemsInput.map((input) => {
             const menuItem: any = menuItemsById.get(input.menuItemId);
-            const allOptions = menuItem.modifierGroups.flatMap((g: any) => g.options);
-            const chosen = input.modifiers.map((m) => {
-                const option = allOptions.find((o: any) => o.id === m.modifierOptionId);
-                if (!option) throw new BadRequestException('Invalid modifier selection.');
-                return option;
-            });
+            const chosen = selectOptions(menuItem.modifierGroups, input.modifiers.map(modifier => modifier.modifierOptionId));
             const modifierDelta = chosen.reduce((sum: number, o: any) => sum + o.priceDeltaCents, 0);
-            const unitPriceCents = menuItem.priceCents + modifierDelta;
-            const lineTotalCents = unitPriceCents * input.quantity;
-            totalCents += lineTotalCents;
+            const unitPriceCents = checkedCents(menuItem.priceCents + modifierDelta);
+            const lineTotalCents = checkedCents(unitPriceCents * input.quantity);
+            totalCents = checkedCents(totalCents + lineTotalCents);
 
             return {
                 menuItemId: menuItem.id,
@@ -496,7 +497,6 @@ export class OrdersService {
             };
         });
 
-        const venueTax = await tx.venue.findUniqueOrThrow({ where: { id: venueId }, select: { currency: true, taxRatePercent: true, taxInclusive: true } });
         let subtotalCents = totalCents;
         let taxCents = 0;
         if (venueTax.taxRatePercent != null) {
@@ -505,7 +505,7 @@ export class OrdersService {
                 subtotalCents = totalCents - taxCents;
             } else {
                 taxCents = Math.round(totalCents * (venueTax.taxRatePercent / 100));
-                totalCents = totalCents + taxCents;
+                totalCents = checkedCents(totalCents + taxCents);
             }
         }
 

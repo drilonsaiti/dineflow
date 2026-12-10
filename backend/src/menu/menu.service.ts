@@ -1,3 +1,4 @@
+import {availableAt} from './order-selection';
 import {Prisma} from '@prisma/client';
 import {BadRequestException, Inject, Injectable, NotFoundException} from '@nestjs/common';
 import {PrismaService} from '../prisma/prisma.service';
@@ -316,7 +317,7 @@ export class MenuService {
             this.applyTranslation(category, lang);
             for (const item of category.items as any[]) {
                 this.applyTranslation(item, lang);
-                item.isAvailable = item.isAvailable && this.isWithinSchedule(item.availableFrom, item.availableTo);
+                item.isAvailable = item.isAvailable && !item.takeawayOnly && availableAt(item.availableFrom, item.availableTo, venue.timezone);
                 item.isRecommended = item.isChefRecommendation;
                 item.orderCountToday = result.orderCountByItem.get(item.id) ?? 0;
             }
@@ -344,21 +345,6 @@ export class MenuService {
         for (const lang of venue.supportedLanguages) {
             await this.cache.del(`public-menu:${venue.slug}:${lang}`);
         }
-    }
-
-    /** Overnight-safe window check — e.g. availableFrom "22:00", availableTo
-     * "02:00" correctly covers 23:30 and 01:00 but not 15:00. */
-    private isWithinSchedule(availableFrom: string | null, availableTo: string | null): boolean {
-        if (!availableFrom || !availableTo) return true;
-        const now = new Date();
-        const nowMinutes = now.getHours() * 60 + now.getMinutes();
-        const [fh, fm] = availableFrom.split(':').map(Number);
-        const [th, tm] = availableTo.split(':').map(Number);
-        const fromMinutes = fh * 60 + fm;
-        const toMinutes = th * 60 + tm;
-        return fromMinutes <= toMinutes
-            ? nowMinutes >= fromMinutes && nowMinutes <= toMinutes
-            : nowMinutes >= fromMinutes || nowMinutes <= toMinutes; // overnight wrap
     }
 
     /** Overlays a translated name/description onto the object if the venue

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsInt, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, MaxLength, Max, ArrayMinSize, IsArray, IsInt, IsOptional, IsString, IsUUID, Min, ValidateNested } from 'class-validator';
 
 class StaffOrderItemModifierDto {
     @IsString()
@@ -12,15 +12,18 @@ class StaffOrderItemDto {
 
     @IsInt()
     @Min(1)
+    @Max(99)
     quantity!: number;
 
     @IsOptional()
     @IsString()
+    @MaxLength(500)
     note?: string;
 
     @IsArray()
     @ValidateNested({ each: true })
     @Type(() => StaffOrderItemModifierDto)
+    @ArrayMaxSize(32)
     modifiers!: StaffOrderItemModifierDto[];
 }
 
@@ -38,13 +41,16 @@ export class StaffPlaceOrderDto {
     @ArrayMinSize(1)
     @ValidateNested({ each: true })
     @Type(() => StaffOrderItemDto)
+    @ArrayMaxSize(100)
     items!: StaffOrderItemDto[];
 
     @IsOptional()
     @IsString()
+    @MaxLength(100)
     customerName?: string;
 
     @IsOptional()
     @IsString()
+    @MaxLength(500)
     note?: string;
 }

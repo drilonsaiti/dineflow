@@ -1,3 +1,4 @@
+import {availableAt, checkedCents, MAX_LINES, selectOptions} from '../menu/order-selection';
 import {cartVersion} from './cart-version';
 import {BadRequestException, Injectable, NotFoundException} from '@nestjs/common';
 import {PrismaService} from '../prisma/prisma.service';
@@ -71,10 +72,11 @@ export class TableCartService {
             if (!menuItem || menuItem.venueId !== table.venueId) {
                 throw new NotFoundException('Menu item not found');
             }
-            const validOptionIds = new Set(menuItem.modifierGroups.flatMap((g) => g.options.map((o) => o.id)));
-            if (dto.modifierOptionIds.some((id) => !validOptionIds.has(id))) {
-                throw new BadRequestException('Invalid modifier selection');
-            }
+            if (!menuItem.isAvailable || menuItem.takeawayOnly || (menuItem.stockCount != null && menuItem.stockCount < dto.quantity) ||
+                !availableAt(menuItem.availableFrom, menuItem.availableTo, table.venue.timezone)) throw new BadRequestException('Item is no longer available.');
+            const choices = selectOptions(menuItem.modifierGroups, dto.modifierOptionIds);
+            checkedCents((menuItem.priceCents + choices.reduce((sum, option) => sum + option.priceDeltaCents, 0)) * dto.quantity);
+            if (await tx.tableCartItem.count({where: {sessionId: visit.id}}) >= MAX_LINES) throw new BadRequestException('The table cart is full.');
 
             return tx.tableCartItem.create({
                 data: {

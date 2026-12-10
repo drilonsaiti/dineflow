@@ -1,4 +1,4 @@
-import {IsNumber, IsOptional, IsString, IsUUID, Matches} from 'class-validator';
+import {MaxLength, IsNumber, IsOptional, IsString, IsUUID, Matches} from 'class-validator';
 
 export class PlaceOrderDto {
     @IsUUID()
@@ -11,14 +11,17 @@ export class PlaceOrderDto {
 
     @IsOptional()
     @IsString()
+    @MaxLength(100)
     customerName?: string;
 
     @IsOptional()
     @IsString()
+    @MaxLength(40)
     customerPhone?: string;
 
     @IsOptional()
     @IsString()
+    @MaxLength(500)
     note?: string;
 
     @IsString()
