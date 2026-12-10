@@ -47,6 +47,7 @@ export interface StaffOrder {
     createdAt: string;
     totalCents: number;
     currency: string | null;
+    note: string | null;
     customerName: string | null;
     customerLatitude: number | null;
     customerLongitude: number | null;
@@ -57,8 +58,10 @@ export interface StaffOrder {
         id: string;
         quantity: number;
         note: string | null;
+        itemName?: string; stationName?: string;
         menuItem: {name: string; category?: {station: string | null}};
         modifiers: {
+            optionName?: string;
             modifierOption?: {name: string};
         }[];
         courseNumber: number;
@@ -139,7 +142,7 @@ export default function StaffDashboardPage({
 
     const manager = role === 'OWNER' || role === 'MANAGER';
     const floor = (order: StaffOrder) => manager || (role === 'STAFF' && assignments.some(a => a.tableId === order.tableId && a.userId === currentUserId));
-    const prepare = (order: StaffOrder) => manager || (['BAR','KITCHEN'].includes(role ?? '') && order.items.every(i => (i.menuItem.category?.station ?? 'Kitchen').toUpperCase() === role));
+    const prepare = (order: StaffOrder) => manager || (['BAR','KITCHEN'].includes(role ?? '') && order.items.every(i => (i.stationName ?? i.menuItem.category?.station ?? 'Kitchen').toUpperCase() === role));
     function advance(
         order: StaffOrder,
         toStatus: StaffOrder['status'],

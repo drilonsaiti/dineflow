@@ -107,7 +107,8 @@ export function OrderCard({
             )}
 
             <div className="mt-3 space-y-3 border-t border-hairline-soft pt-3 dark:border-white/[0.07]">
-                {courseNumbers.map((course) => {
+                {order.note && <p>{order.note}</p>}
+            {courseNumbers.map((course) => {
                     // Single-course orders don't need pacing controls.
                     const isFired =
                         fired.includes(course) ||
@@ -145,7 +146,7 @@ export function OrderCard({
                                                 {item.modifiers
                                                     .map(
                                                         (m) =>
-                                                            m.modifierOption?.name,
+                                                            m.optionName ?? m.modifierOption?.name,
                                                     )
                                                     .filter(Boolean)
                                                     .join(', ')}

@@ -35,8 +35,8 @@ export class PrinterService {
             const order = await tx.order.findFirstOrThrow({where: {venueId, id: job.orderId},
                 include: {table: true, items: {include: {menuItem: true, modifiers: {include: {modifierOption: true}}}}}});
             await tx.printJob.update({where: {id: job.id}, data: {status: 'CLAIMED'}});
-            return {id: job.id, orderNumber: order.dailyNumber, table: order.table.label, items: order.items.map(line => ({
-                name: line.menuItem.name, quantity: line.quantity, note: line.note, modifiers: line.modifiers.map(m => m.modifierOption.name),
+            return {id: job.id, orderNumber: order.dailyNumber, table: order.table.label, note: order.note, items: order.items.map(line => ({
+                name: line.itemName ?? line.menuItem.name, quantity: line.quantity, note: line.note, modifiers: line.modifiers.map(m => m.optionName ?? m.modifierOption?.name ?? 'Option'),
             }))};
         });
     }

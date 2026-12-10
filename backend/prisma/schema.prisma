@@ -364,6 +364,8 @@ model Order {
 }
 
 model OrderItem {
+  itemName String?
+  stationName String?
   id             String  @id @default(uuid()) @db.Uuid
   orderId        String  @db.Uuid
   menuItemId     String  @db.Uuid
@@ -385,11 +387,12 @@ model OrderItem {
 model OrderItemModifier {
   id               String @id @default(uuid()) @db.Uuid
   orderItemId      String @db.Uuid
-  modifierOptionId String @db.Uuid
+  optionName String?
+  modifierOptionId String? @db.Uuid
   priceDeltaCents  Int
 
   orderItem      OrderItem      @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
-  modifierOption ModifierOption @relation(fields: [modifierOptionId], references: [id])
+  modifierOption ModifierOption? @relation(fields: [modifierOptionId], references: [id], onDelete: SetNull)
 
   @@index([orderItemId])
 }

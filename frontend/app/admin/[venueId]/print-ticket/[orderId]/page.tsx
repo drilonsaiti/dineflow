@@ -23,11 +23,12 @@ export default function PrintTicketPage({params}: { params: Promise<{ venueId: s
             <p className="text-center text-gray-500">{new Date(order.createdAt).toLocaleTimeString()}</p>
             {order.customerName && <p className="text-center">{order.customerName}</p>}
             <hr className="my-2 border-dashed border-black"/>
+            {order.note && <p>{order.note}</p>}
             {order.items.map((item: any, i: number) => (
                 <div key={i} className="mb-1">
-                    <p className="font-semibold">{item.quantity}x {item.menuItem.name}</p>
+                    <p className="font-semibold">{item.quantity}x {item.itemName ?? item.menuItem.name}</p>
                     {item.modifiers.length > 0 && (
-                        <p className="pl-2 text-gray-600">{item.modifiers.map((m: any) => m.modifierOption?.name).filter(Boolean).join(', ')}</p>
+                        <p className="pl-2 text-gray-600">{item.modifiers.map((m: any) => m.optionName ?? m.modifierOption?.name).filter(Boolean).join(', ')}</p>
                     )}
                     {item.note && <p className="pl-2">** {item.note}</p>}
                 </div>

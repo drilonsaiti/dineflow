@@ -167,7 +167,7 @@ export class MenuService {
                     stockCount: dto.stockCount,
                     lowStockThreshold: dto.lowStockThreshold,
                     translations: dto.translations,
-                    courseNumber: dto.courseNumber ?? 1
+                    courseNumber: dto.courseNumber
                 },
             });
 

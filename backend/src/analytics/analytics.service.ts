@@ -290,7 +290,7 @@ export class AnalyticsService {
             const unit = mixed ? 'amount and currency' : [...currencies][0] ?? 'amount';
             const rows = [['Order #', 'Date', 'Table', 'Status', 'Items', `Total (${unit})`, 'Customer name'].map(csvText).join(',')];
             for (const order of orders) {
-                const items = order.items.map(item => `${item.quantity}x ${item.menuItem.name}`).join('; ');
+                const items = order.items.map(item => `${item.quantity}x ${item.itemName ?? item.menuItem.name}`).join('; ');
                 const amount = (order.totalCents / 100).toFixed(2);
                 rows.push([order.dailyNumber, csvText(order.createdAt.toISOString()), csvText(order.table.label),
                     csvText(order.status), csvText(items), mixed ? csvText(amount + ' ' + (order.currency ?? 'unrecorded')) : amount,

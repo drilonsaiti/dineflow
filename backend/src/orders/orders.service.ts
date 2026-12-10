@@ -129,10 +129,10 @@ export class OrdersService {
             const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
             const receipt = await tx.order.findFirst({where: {id: orderId, sessionId: visit.id, venueId: table.venueId}, select: {
                 id: true, status: true, dailyNumber: true, totalCents: true, currency: true, customerName: true,
-                items: {select: {id: true, quantity: true, lineTotalCents: true, note: true, menuItem: {select: {name: true}}}},
+                items: {select: {id: true, quantity: true, lineTotalCents: true, note: true, itemName: true, menuItem: {select: {name: true}}}},
             }});
             if (!receipt) throw new NotFoundException('Order not found.');
-            return receipt;
+            return {...receipt, items: receipt.items.map(({itemName, menuItem, ...line}) => ({...line, menuItem: {name: itemName ?? menuItem.name}}))};
         });
     }
 
@@ -141,10 +141,10 @@ export class OrdersService {
     async listForVenue(venueId: string, station?: string, take?: number, skip = 0) {
         return this.prisma.withVenueScope(venueId, (tx) =>
             tx.order.findMany({
-                where: { venueId, status: { notIn: [OrderStatus.SERVED, OrderStatus.CANCELLED] }, ...(station ? { items: { some: { menuItem: { category: { station } } } } } : {}) },
+                where: { venueId, status: { notIn: [OrderStatus.SERVED, OrderStatus.CANCELLED] }, ...(station ? { items: { some: {stationName: station.toLowerCase()} } } : {}) },
                 include: {
                     items: {
-                        where: station ? {menuItem: {category: {station}}} : undefined,
+                        where: station ? {stationName: station.toLowerCase()} : undefined,
                         include: {
                             menuItem: {include: {category: true}},
                             modifiers: {include: {modifierOption: true}}
@@ -183,8 +183,8 @@ export class OrdersService {
                     if (staffRole !== 'STAFF' || !claim) throw new ForbiddenException('Dispatch requires your table claim.');
                 } else {
                     if (toStatus === 'CANCELLED' || !['KITCHEN', 'BAR'].includes(staffRole)) throw new ForbiddenException('This action requires a manager.');
-                    const lines = await tx.orderItem.findMany({where: {orderId}, select: {menuItem: {select: {category: {select: {station: true}}}}}});
-                    if (!lines.length || lines.some(line => (line.menuItem.category.station ?? 'Kitchen').toUpperCase() !== staffRole)) {
+                    const lines = await tx.orderItem.findMany({where: {orderId}, select: {stationName: true}});
+                    if (!lines.length || lines.some(line => (line.stationName ?? 'Kitchen').toUpperCase() !== staffRole)) {
                         throw new ForbiddenException('This ticket includes another station.');
                     }
                 }
@@ -299,11 +299,11 @@ export class OrdersService {
                     if (!byPerson.has(label)) byPerson.set(label, {label, items: [], totalCents: 0});
                     const bucket = byPerson.get(label)!;
                     bucket.items.push({
-                        name: item.menuItem.name,
+                        name: item.itemName ?? item.menuItem.name,
                         quantity: item.quantity,
                         note: item.note,
                         lineTotalCents: payableCents,
-                        modifiers: item.modifiers.map((m) => m.modifierOption.name),
+                        modifiers: item.modifiers.map((m) => m.optionName ?? m.modifierOption?.name ?? 'Option'),
                     });
                     bucket.totalCents += payableCents;
                     grandTotalCents += payableCents;
@@ -365,6 +365,7 @@ export class OrdersService {
                 const claim = await tx.staffTableAssignment.findFirst({where: {venueId, tableId: order.tableId, userId}});
                 if (role !== 'STAFF' || !claim) throw new ForbiddenException('Firing a course requires your table claim.');
             }
+            if (order.status === 'SERVED' || order.status === 'CANCELLED') throw new BadRequestException('This ticket is closed.');
             if (!Number.isInteger(courseNumber) || !await tx.orderItem.count({where: {orderId, courseNumber}})) throw new BadRequestException('Unknown course.');
             if (order.firedCourseNumbers.includes(courseNumber)) return {order, changed: false}; // already fired — idempotent
 
@@ -447,7 +448,7 @@ export class OrdersService {
         const menuItemIds = itemsInput.map((i) => i.menuItemId);
         const menuItems = await tx.menuItem.findMany({
             where: { id: { in: menuItemIds }, venueId },
-            include: { modifierGroups: { include: { options: true } } },
+            include: {category: {select: {station: true}}, modifierGroups: { include: { options: true } } },
         });
         const menuItemsById = new Map(menuItems.map((m: any) => [m.id, m]));
 
@@ -488,13 +489,15 @@ export class OrdersService {
 
             return {
                 menuItemId: menuItem.id,
+                itemName: menuItem.name, stationName: (menuItem.category?.station ?? 'kitchen').toLowerCase(),
+                courseNumber: menuItem.courseNumber,
                 reservedStock: menuItem.stockCount == null ? 0 : input.quantity,
                 quantity: input.quantity,
                 note: input.note,
                 addedByLabel: input.addedByLabel,
                 unitPriceCents,
                 lineTotalCents,
-                modifiers: { create: chosen.map((o: any) => ({ modifierOptionId: o.id, priceDeltaCents: o.priceDeltaCents })) },
+                modifiers: { create: chosen.map((o: any) => ({ modifierOptionId: o.id, optionName: o.name, priceDeltaCents: o.priceDeltaCents })) },
             };
         });
 

@@ -116,10 +116,10 @@ export default function TablesLivePage({params}: { params: Promise<{ venueId: st
                                 <ul className="mt-2 space-y-1 text-sm text-ink dark:text-gray-100">
                                     {order.items.map((item: any) => (
                                         <li key={item.id}>
-                                            {item.quantity}× {item.menuItem.name}
+                                            {item.quantity}× {item.itemName ?? item.menuItem.name}
                                             {item.modifiers.length > 0 && (
                                                 <span
-                                                    className="text-muted"> ({item.modifiers.map((m: any) => m.modifierOption?.name).filter(Boolean).join(', ')})</span>
+                                                    className="text-muted"> ({item.modifiers.map((m: any) => m.optionName ?? m.modifierOption?.name).filter(Boolean).join(', ')})</span>
                                             )}
                                             {item.note && <div className="text-xs text-warning">Note: {item.note}</div>}
                                         </li>

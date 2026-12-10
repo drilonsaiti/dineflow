@@ -20,6 +20,7 @@ async function post(path, body = {}) {
 function print(job) {
     const clean = input => String(input ?? '').replace(/[\x00-\x1f\x7f-\x9f]/g, ' ');
     const lines = [`KOT #${job.orderNumber}   ${clean(job.table)}`, ''];
+    if (job.note) lines.push(clean(job.note));
     for (const item of job.items) {
         lines.push(`${item.quantity}x ${clean(item.name)}`, ...item.modifiers.map(m => '  ' + clean(m)));
         if (item.note) lines.push('  ' + clean(item.note));
