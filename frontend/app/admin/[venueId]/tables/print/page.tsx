@@ -9,7 +9,7 @@ import {useTables} from "@/hooks/useTables";
 // PDF" requirement (section 6) without a heavier server-side PDF pipeline.
 export default function PrintTablesPage({params}: { params: Promise<{ venueId: string }> }) {
     const {venueId} = use(params);
-    const {data: allTables = []} = useTables(venueId);
+    const {data: allTables = []} = useTables(venueId, {withQr: true});
     const tables = allTables.filter((t) => t.isActive);
 
     return (

@@ -86,7 +86,7 @@ export function StaffNotificationCenter({venueId}: {venueId: string}) {
     }
 
     const unreadCount = notifications.filter(item => !item.readAt).length;
-    return <div className="fixed right-3 top-[4.25rem] z-50 lg:right-5 lg:top-5">
+    return <div className="fixed right-3 top-[4.25rem] z-30 lg:right-5 lg:top-5">
         <button onClick={() => setOpen(value => !value)} aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={open} className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-hairline bg-canvas/95 text-ink shadow-elevated backdrop-blur transition hover:border-primary/40 dark:border-white/10 dark:bg-surface-dark-elevated dark:text-white">
             {unreadCount ? <BellRing className="h-5 w-5"/> : <Bell className="h-5 w-5"/>}
             {unreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e6573f] px-1 text-[10px] font-bold text-white">{unreadCount > 9 ? '9+' : unreadCount}</span>}

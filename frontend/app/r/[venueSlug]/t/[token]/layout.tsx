@@ -12,6 +12,8 @@ import {VisitPairing} from '@/components/VisitPairing';
 import {ThemeToggle} from '@/components/ThemeToggle';
 import {useOnlineStatus} from '@/lib/online-status';
 import {useTableInfo} from '@/hooks/useTableInfo';
+import {ApiError} from '@/lib/api';
+import {GuestLoadError} from '@/components/GuestLoadError';
 import {CustomerLocaleProvider} from '@/components/CustomerLocaleProvider';
 import {useTranslations} from 'next-intl';
 
@@ -131,20 +133,13 @@ function TableLayoutContent({
     const t = useTranslations();
 
     const pathname = usePathname();
-    const {data: info, error} = useTableInfo(token);
+    const {data: info, error, refetch} = useTableInfo(token);
+    const tableGone = error instanceof ApiError && (error.status === 404 || error.status === 410);
 
-    if (error) {
-        return (
-            <div className="flex min-h-screen flex-col items-center justify-center p-8 text-center">
-                <p className="text-lg font-medium text-ink dark:text-white">
-                    {(error as Error).message}
-                </p>
-
-                <p className="mt-2 text-sm text-muted">
-                    {t('deactivated.askStaff')}
-                </p>
-            </div>
-        );
+    // A failed background refresh keeps the page the guest is using; only a
+    // first load that failed, or a table that is gone, replaces it.
+    if (error && (!info || tableGone)) {
+        return <GuestLoadError error={error} onRetry={() => refetch()} fullScreen scope="table"/>;
     }
 
     if (!info) {
@@ -189,7 +184,9 @@ function TableLayoutContent({
                                     {info.venue.logoUrl && (
                                         <img
                                             src={info.venue.logoUrl}
-                                            alt={info.venue.name}
+                                            alt=""
+                                            width={32}
+                                            height={32}
                                             className="h-8 w-8 rounded-full object-cover"
                                         />
                                     )}

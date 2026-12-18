@@ -59,7 +59,7 @@ export default function MenuPage({params}: MenuPageProps) {
     const {lang, setLang: changeLang} = useCustomerLang();
     const t = useTranslations();
 
-    const {data: menu, error} = usePublicMenu(
+    const {data: menu, error, refetch: refetchMenu} = usePublicMenu(
         venueSlug,
         lang || undefined
     );
@@ -71,13 +71,14 @@ export default function MenuPage({params}: MenuPageProps) {
     const [excludedAllergens, setExcludedAllergens] = useState<string[]>([]);
     const [requiredDietary, setRequiredDietary] = useState<string[]>([]);
 
-    if (error) {
+    if (error && !menu) {
         return (
             <div className="p-8 text-center text-muted">
                 <p>{t('menu.unableToLoad')}</p>
-                <p className="mt-1 text-sm">
-                    {(error as Error).message}
-                </p>
+                <button type="button" onClick={() => refetchMenu()}
+                    className="mt-4 inline-flex min-h-11 items-center rounded-full border border-hairline px-5 text-sm font-semibold text-ink transition-colors hover:bg-surface-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:border-white/15 dark:text-white dark:hover:bg-white/5">
+                    {t('common.retry')}
+                </button>
             </div>
         );
     }
@@ -176,7 +177,7 @@ export default function MenuPage({params}: MenuPageProps) {
             {(recommendedItems.length > 0 || popularItems.length > 0) && <div className="space-y-3 px-4 pt-4">
                 {recommendedItems.map((item) => <button key={item.id} onClick={() => setActiveItem(item)} className="group grid min-h-[176px] w-full grid-cols-[minmax(0,1fr)_112px] overflow-hidden rounded-xl border border-white/10 bg-[#0b0c0f] text-left text-white shadow-sm transition-colors hover:bg-[#111318] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#828fff] sm:grid-cols-[minmax(0,1fr)_144px]">
                     <span className="flex min-w-0 flex-col p-4 sm:p-5"><span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-[#f4c948] px-2.5 py-1 text-[11px] font-bold text-[#322500]"><Sparkles className="h-3.5 w-3.5" aria-hidden/>{t('recommendation.badge')}</span><span className="mt-2 truncate text-lg font-bold tracking-tight sm:text-xl">{item.name}</span>{item.description && <span className="mt-1 line-clamp-2 text-xs leading-5 text-gray-300 sm:text-sm">{item.description}</span>}<span className="mt-auto grid grid-cols-[1fr_auto] items-end gap-3 pt-3"><span className="min-w-0 text-[11px] leading-4 text-gray-400">{item.stockCount != null && <><span className="block uppercase tracking-wide">{t('recommendation.limitedQuantity')}</span><span className="font-semibold text-[#f4d36e]">{t('recommendation.remaining', {n: item.stockCount})}</span></>}{item.availableTo && <span className="block font-semibold text-[#f4d36e]">{t('recommendation.until', {time: item.availableTo})}</span>}</span><span className="rounded-md border border-white/10 bg-white/5 px-2.5 py-2 text-right text-sm font-bold leading-tight">{formatCents(item.priceCents, menu.venue.currency)}</span></span></span>
-                    {item.photoUrl ? <img src={item.photoUrl} alt={item.name} className="h-full min-h-[176px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"/> : <span className="flex h-full items-center justify-center bg-[#17191f]"><UtensilsCrossed className="h-8 w-8 text-gray-500" aria-hidden/></span>}
+                    {item.photoUrl ? <img src={item.photoUrl} alt="" width={288} height={352} loading="lazy" decoding="async" className="h-full min-h-[176px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"/> : <span className="flex h-full items-center justify-center bg-[#17191f]"><UtensilsCrossed className="h-8 w-8 text-gray-500" aria-hidden/></span>}
                 </button>)}
                 {popularItems.length > 0 && <section className="rounded-xl border border-[#efdfc8] bg-[#fff8ed] p-4 text-[#3a281c] shadow-sm dark:border-white/10 dark:bg-[#111216] dark:text-gray-100 sm:p-5"><div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-base font-bold text-[#3a281c] dark:text-white"><Flame className="h-4 w-4 text-[#a94e1e] dark:text-[#f4b183]" aria-hidden/>{t('popular.title')}</h2><span className="shrink-0 rounded-full border border-[#f0dfc8] bg-white/75 px-2.5 py-1 text-[11px] font-semibold text-[#9c5124] dark:border-white/10 dark:bg-white/5 dark:text-gray-300">{t('popular.ordersToday', {n: menu.totalOrdersToday ?? 0})}</span></div><div className="mt-3 flex gap-2.5 overflow-x-auto pb-0.5">{popularItems.map((item) => <button key={item.id} onClick={() => setActiveItem(item)} className="min-w-[104px] shrink-0 rounded-lg border border-[#f1e6d7] bg-white px-3 py-2.5 text-left transition-colors hover:border-[#d6b99a] hover:bg-[#fffdf9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a94e1e] dark:border-white/10 dark:bg-[#1a1b20] dark:hover:border-white/20 dark:hover:bg-[#202127] dark:focus-visible:ring-[#828fff]"><span className="block max-w-[150px] truncate text-sm font-bold text-[#211b16] dark:text-white">{item.name}</span><span className="mt-1 block text-xs font-medium text-[#75695f] dark:text-gray-300">{formatCents(item.priceCents, menu.venue.currency)}</span></button>)}</div></section>}
             </div>}
@@ -361,7 +362,11 @@ export default function MenuPage({params}: MenuPageProps) {
                                                     src={
                                                         item.photoUrl
                                                     }
-                                                    alt={item.name}
+                                                    alt=""
+                                                    width={64}
+                                                    height={64}
+                                                    loading="lazy"
+                                                    decoding="async"
                                                     className="h-16 w-16 shrink-0 rounded-lg object-cover"
                                                 />
                                             ) : (

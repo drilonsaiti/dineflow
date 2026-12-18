@@ -109,6 +109,12 @@
     "banner": "You're offline — showing the last loaded menu. Ordering is paused until you're back online."
   },
   "deactivated": {
-    "askStaff": "Please ask a staff member for help."
+    "askStaff": "Please ask a staff member for help.",
+    "title": "This table's QR code isn't active."
+  },
+  "common": {
+    "retry": "Try again",
+    "loadFailed": "Something went wrong. Check your connection and try again.",
+    "notPaired": "This phone isn't connected to your table's visit. Ask a staff member for a pairing code."
   }
 }

@@ -150,7 +150,7 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
                                 <button
                                     key={item.id}
                                     onClick={() => addItem(item)}
-                                    className="min-h-[68px] rounded-xl border border-hairline bg-surface-soft p-3 text-left text-sm transition-all hover:border-primary hover:bg-white hover:shadow-sm active:scale-[0.98] dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-[#c5ef7c]/50 dark:hover:bg-white/[0.06]"
+                                    className="min-h-[68px] rounded-xl border border-hairline bg-surface-soft p-3 text-left text-sm transition-[background-color,border-color,box-shadow,transform] motion-reduce:transition-none motion-reduce:active:scale-100 hover:border-primary hover:bg-white hover:shadow-sm active:scale-[0.98] dark:border-white/[0.08] dark:bg-white/[0.025] dark:hover:border-[#c5ef7c]/50 dark:hover:bg-white/[0.06]"
                                 >
                                     <p className="font-medium text-ink dark:text-white">
                                         {item.name}

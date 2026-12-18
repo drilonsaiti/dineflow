@@ -5,10 +5,11 @@ import {api} from '@/lib/api';
 import {queryKeys} from '@/lib/query-keys';
 import {Area, TableRow} from "@/types/table";
 
-export function useTables(venueId: string) {
+/** Pass `withQr` only where QR images are shown (Tables & QR, print). */
+export function useTables(venueId: string, {withQr = false}: {withQr?: boolean} = {}) {
     return useQuery({
-        queryKey: queryKeys.tables(venueId),
-        queryFn: () => api.get<TableRow[]>(`/venues/${venueId}/tables`),
+        queryKey: withQr ? [...queryKeys.tables(venueId), 'qr'] : queryKeys.tables(venueId),
+        queryFn: () => api.get<TableRow[]>(`/venues/${venueId}/tables${withQr ? '?qr=1' : ''}`),
     });
 }
 

@@ -48,10 +48,10 @@ async function requestBlob(path: string): Promise<Blob> {
 
 export const api = {
     get: <T>(path: string, headers?: HeadersInit) => request<T>(path, {headers}),
-    post: <T>(path: string, body?: unknown) =>
-        request<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined }),
-    patch: <T>(path: string, body?: unknown) =>
-        request<T>(path, { method: 'PATCH', body: body !== undefined ? JSON.stringify(body) : undefined }),
-    delete: <T>(path: string) => request<T>(path, { method: 'DELETE' }),
+    post: <T>(path: string, body?: unknown, headers?: HeadersInit) =>
+        request<T>(path, { method: 'POST', body: body !== undefined ? JSON.stringify(body) : undefined, headers }),
+    patch: <T>(path: string, body?: unknown, headers?: HeadersInit) =>
+        request<T>(path, { method: 'PATCH', body: body !== undefined ? JSON.stringify(body) : undefined, headers }),
+    delete: <T>(path: string, headers?: HeadersInit) => request<T>(path, { method: 'DELETE', headers }),
     getBlob: (path: string) => requestBlob(path),
 };

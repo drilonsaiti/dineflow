@@ -18,7 +18,7 @@ import {api} from '@/lib/api';
 
 export default function TablesAdminPage({params}: { params: Promise<{ venueId: string }> }) {
     const {venueId} = use(params);
-    const {data: tables = [], isLoading} = useTables(venueId);
+    const {data: tables = [], isLoading} = useTables(venueId, {withQr: true});
     const {data: areas = []} = useAreas(venueId);
 
     const createAreaMutation = useCreateArea(venueId);

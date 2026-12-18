@@ -8,7 +8,7 @@ import {ApiError, usePlaceOrder} from '@/hooks/usePublicOrders';
 import {useBulkRemoveCartItems} from '@/hooks/useTableCart';
 import {useVenueCurrencyPublic, useVenueTaxPublic} from '../layout';
 import {pendingCheckout, finishCheckout} from '@/lib/checkout-key';
-import {getSessionToken} from '@/lib/session';
+import {getSessionToken, sessionHeaders} from '@/lib/session';
 import {api} from '@/lib/api';
 import {formatCents} from '@/lib/money';
 import {useCart} from '@/components/CartContext';
@@ -134,7 +134,7 @@ export default function CartPage({
         async function recover() {
             if (!pending) return;
             try {
-                const receipt = await api.get<{id: string}>(`/public/tables/${token}/checkouts/${pending}`, {'X-Table-Session': getSessionToken(token) ?? ''});
+                const receipt = await api.get<{id: string}>(`/public/tables/${token}/checkouts/${pending}`, sessionHeaders(token));
                 finishCheckout(scope, pending);
                 router.push(`/r/${venueSlug}/t/${token}/order/${receipt.id}`);
             } catch (cause) {

@@ -5,6 +5,8 @@ import {useTranslations} from 'next-intl';
 import {useTableTab} from '@/hooks/useTableRequestsPublic';
 import {useVenueCurrencyPublic} from '../layout';
 import {formatCents} from '@/lib/money';
+import {getSessionToken} from '@/lib/session';
+import {GuestLoadError} from '@/components/GuestLoadError';
 
 export default function TableTabPage({
                                          params,
@@ -17,6 +19,7 @@ export default function TableTabPage({
     const {token} = use(params);
 
     const t = useTranslations('tab');
+    const tCommon = useTranslations('common');
 
     const currency = useVenueCurrencyPublic();
 
@@ -24,14 +27,15 @@ export default function TableTabPage({
         data: tab,
         isLoading,
         error,
+        refetch,
     } = useTableTab(token);
 
-    if (error) {
-        return (
-            <div className="p-8 text-center text-muted">
-                {(error as Error).message}
-            </div>
-        );
+    if (!getSessionToken(token)) {
+        return <p className="p-8 text-center text-muted">{tCommon('notPaired')}</p>;
+    }
+
+    if (error && !tab) {
+        return <GuestLoadError error={error} onRetry={() => refetch()}/>;
     }
 
     if (isLoading || !tab) {

@@ -81,7 +81,7 @@ export default function TablesLivePage({params}: { params: Promise<{ venueId: st
                     return (
                         <div
                             key={table.id}
-                            className={`rounded-xl border bg-canvas p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md dark:bg-surface-dark-elevated ${count > 0 ? 'border-primary/50 dark:border-[#c5ef7c]/40' : 'border-hairline dark:border-white/[0.09]'}`}
+                            className={`rounded-xl border bg-canvas p-5 shadow-sm transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:bg-surface-dark-elevated ${count > 0 ? 'border-primary/50 dark:border-[#c5ef7c]/40' : 'border-hairline dark:border-white/[0.09]'}`}
                         >
                             <button onClick={() => setSelectedTableId(table.id)} className="flex w-full items-start justify-between gap-3 text-left">
                                 <div><p className="text-lg font-semibold text-ink dark:text-white">{table.label}</p><p className="mt-0.5 text-sm text-muted">{table.area?.name ?? 'Main floor'}</p></div>

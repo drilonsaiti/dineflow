@@ -18,7 +18,10 @@
     "notePlaceholder": "Sans oignons, très épicé, etc.",
     "addToCart": "Ajouter au panier · {price}",
     "chooseAtLeast": "Veuillez choisir au moins {n} {group}.",
-    "choose": "Veuillez choisir {group}."
+    "choose": "Veuillez choisir {group}.",
+    "close": "Fermer",
+    "decreaseQuantity": "Diminuer la quantité",
+    "increaseQuantity": "Augmenter la quantité"
   },
   "cart": {
     "title": "Commande de la table",
@@ -44,7 +47,9 @@
     "decreaseQuantity": "Diminuer la quantité",
     "increaseQuantity": "Augmenter la quantité",
     "remove": "Supprimer",
-    "detailsToggle": "Ajouter votre nom, votre téléphone ou une note (facultatif)"
+    "detailsToggle": "Ajouter votre nom, votre téléphone ou une note (facultatif)",
+    "viewCartOne": "Voir le panier · {count} article",
+    "viewCartMany": "Voir le panier · {count} articles"
   },
   "tracking": {
     "orderLabel": "Commande",
@@ -75,7 +80,12 @@
     "submit": "Envoyer",
     "submitting": "Envoi en cours…",
     "thanksForFeedback": "Merci pour votre avis ! 🙏",
-    "addMoreItems": "Ajouter d'autres articles"
+    "addMoreItems": "Ajouter d'autres articles",
+    "statusCancelled": "Annulée",
+    "loading": "Chargement de la commande…",
+    "orderStatus": "Statut de la commande",
+    "itemizedBill": "Addition détaillée",
+    "addTip": "Ajouter un pourboire"
   },
   "tab": {
     "loading": "Chargement…",
@@ -89,6 +99,22 @@
     "banner": "Vous êtes hors ligne — affichage du dernier menu chargé. Les commandes sont suspendues jusqu'à votre reconnexion."
   },
   "deactivated": {
-    "askStaff": "Veuillez demander de l'aide à un membre du personnel."
+    "askStaff": "Veuillez demander de l'aide à un membre du personnel.",
+    "title": "Le QR code de cette table n’est pas actif."
+  },
+  "recommendation": {
+    "badge": "Le choix du chef ce soir",
+    "limitedQuantity": "Quantité limitée",
+    "remaining": "Plus que {n}",
+    "until": "Disponible jusqu’à {time}"
+  },
+  "popular": {
+    "title": "Populaire aujourd’hui",
+    "ordersToday": "{n} commandes aujourd’hui"
+  },
+  "common": {
+    "retry": "Réessayer",
+    "loadFailed": "Un problème est survenu. Vérifiez votre connexion et réessayez.",
+    "notPaired": "Ce téléphone n’est pas relié à la visite de votre table. Demandez un code d’appairage au personnel."
   }
 }

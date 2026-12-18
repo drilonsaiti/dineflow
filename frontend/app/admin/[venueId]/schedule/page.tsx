@@ -29,7 +29,7 @@ function format(date: Date, pattern: string) {
         : pattern === 'h:mm' ? {hour: 'numeric', minute: '2-digit'}
         : pattern === 'd' ? {day: 'numeric'} : {};
     if (pattern === 'yyyy-MM-dd') return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-    return new Intl.DateTimeFormat('en-US', opts).format(date);
+    return new Intl.DateTimeFormat(undefined, opts).format(date); // the viewer's own locale and date order
 }
 
 export default function SchedulePage({params}: {params: Promise<{venueId: string}>}) {

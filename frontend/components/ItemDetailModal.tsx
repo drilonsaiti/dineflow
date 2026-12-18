@@ -185,6 +185,9 @@ export function ItemDetailModal({
                         <img
                             src={item.photoUrl}
                             alt={item.name}
+                            width={600}
+                            height={224}
+                            decoding="async"
                             className="h-56 w-full object-cover"
                         />
                     )}

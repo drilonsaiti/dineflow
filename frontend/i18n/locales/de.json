@@ -18,7 +18,10 @@
     "notePlaceholder": "Keine Zwiebeln, extra scharf usw.",
     "addToCart": "In den Warenkorb · {price}",
     "chooseAtLeast": "Bitte wähle mindestens {n} {group}.",
-    "choose": "Bitte wähle {group}."
+    "choose": "Bitte wähle {group}.",
+    "close": "Schließen",
+    "decreaseQuantity": "Menge verringern",
+    "increaseQuantity": "Menge erhöhen"
   },
   "cart": {
     "title": "Bestellung des Tisches",
@@ -44,7 +47,9 @@
     "decreaseQuantity": "Menge verringern",
     "increaseQuantity": "Menge erhöhen",
     "remove": "Entfernen",
-    "detailsToggle": "Deinen Namen, deine Telefonnummer oder eine Notiz hinzufügen (optional)"
+    "detailsToggle": "Deinen Namen, deine Telefonnummer oder eine Notiz hinzufügen (optional)",
+    "viewCartOne": "Warenkorb ansehen · {count} Artikel",
+    "viewCartMany": "Warenkorb ansehen · {count} Artikel"
   },
   "tracking": {
     "orderLabel": "Bestellung",
@@ -75,7 +80,12 @@
     "submit": "Absenden",
     "submitting": "Wird gesendet…",
     "thanksForFeedback": "Danke für dein Feedback! 🙏",
-    "addMoreItems": "Weitere Artikel hinzufügen"
+    "addMoreItems": "Weitere Artikel hinzufügen",
+    "statusCancelled": "Storniert",
+    "loading": "Bestellung wird geladen…",
+    "orderStatus": "Bestellstatus",
+    "itemizedBill": "Detaillierte Rechnung",
+    "addTip": "Trinkgeld hinzufügen"
   },
   "tab": {
     "loading": "Wird geladen…",
@@ -89,6 +99,22 @@
     "banner": "Du bist offline — die zuletzt geladene Speisekarte wird angezeigt. Bestellungen sind pausiert, bis du wieder online bist."
   },
   "deactivated": {
-    "askStaff": "Bitte wende dich an einen Mitarbeiter."
+    "askStaff": "Bitte wende dich an einen Mitarbeiter.",
+    "title": "Der QR-Code dieses Tisches ist nicht aktiv."
+  },
+  "recommendation": {
+    "badge": "Empfehlung des Küchenchefs",
+    "limitedQuantity": "Begrenzte Menge",
+    "remaining": "Noch {n} verfügbar",
+    "until": "Verfügbar bis {time}"
+  },
+  "popular": {
+    "title": "Heute beliebt",
+    "ordersToday": "{n} Bestellungen heute"
+  },
+  "common": {
+    "retry": "Erneut versuchen",
+    "loadFailed": "Etwas ist schiefgelaufen. Prüfe deine Verbindung und versuche es erneut.",
+    "notPaired": "Dieses Telefon ist nicht mit dem Besuch an deinem Tisch verbunden. Bitte frage das Personal nach einem Kopplungscode."
   }
 }

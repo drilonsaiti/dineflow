@@ -4,7 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, ApiError } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import {checkoutKey, finishCheckout} from '@/lib/checkout-key';
-import { getSessionToken } from '@/lib/session';
+import { getSessionToken, sessionHeaders } from '@/lib/session';
 
 export function usePlaceOrder(tableToken: string) {
     return useMutation({
@@ -25,10 +25,10 @@ export function usePlaceOrder(tableToken: string) {
 export function useOrderTracking(orderId: string, tableToken: string) {
     return useQuery({
         queryKey: [...queryKeys.publicOrder(orderId), getSessionToken(tableToken)],
-        queryFn: () => api.get<any>(`/public/orders/${orderId}?table=${tableToken}`, {'X-Table-Session': getSessionToken(tableToken) ?? ''}),
+        queryFn: () => api.get<any>(`/public/orders/${orderId}?table=${tableToken}`, sessionHeaders(tableToken)),
         refetchInterval: (query) => {
             const status = query.state.data?.status;
-            return status && ['SERVED', 'CANCELLED'].includes(status) ? false : 4000;
+            return status && ['SERVED', 'CANCELLED'].includes(status) ? false : 5000;
         },
     });
 }

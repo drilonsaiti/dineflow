@@ -3,7 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
-import { getSessionToken } from '@/lib/session';
+import { getSessionToken, sessionHeaders } from '@/lib/session';
 
 export interface SharedCartLine {
     cartVersion: string;
@@ -23,9 +23,12 @@ export interface SharedCartLine {
 export function useTableCart(tableToken: string) {
     return useQuery({
         queryKey: queryKeys.tableCart(tableToken),
-        queryFn: () => api.get<SharedCartLine[]>(`/public/table-cart/${tableToken}?session=${getSessionToken(tableToken) ?? ''}`),
+        queryFn: () => api.get<SharedCartLine[]>(`/public/table-cart/${tableToken}`, sessionHeaders(tableToken)),
         enabled: Boolean(getSessionToken(tableToken)),
-        refetchInterval: 3000,
+        // Other guests at the table add to the same cart. 5s keeps it feeling
+        // shared without one phone using a big share of the rate limit;
+        // polling pauses while the tab is hidden.
+        refetchInterval: 5000,
     });
 }
 
@@ -50,8 +53,7 @@ export function useUpdateCartItem(tableToken: string) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: ({ itemId, quantity, note }: { itemId: string; quantity?: number; note?: string }) => {
-            const session = getSessionToken(tableToken);
-            return api.patch(`/public/table-cart/${tableToken}/items/${itemId}?session=${session}`, { quantity, note });
+            return api.patch(`/public/table-cart/${tableToken}/items/${itemId}`, { quantity, note }, sessionHeaders(tableToken));
         },
         onMutate: async ({ itemId, quantity }) => {
             await queryClient.cancelQueries({ queryKey: queryKeys.tableCart(tableToken) });
@@ -76,8 +78,7 @@ export function useRemoveCartItem(tableToken: string) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (itemId: string) => {
-            const session = getSessionToken(tableToken);
-            return api.delete(`/public/table-cart/${tableToken}/items/${itemId}?session=${session}`);
+            return api.delete(`/public/table-cart/${tableToken}/items/${itemId}`, sessionHeaders(tableToken));
         },
         onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tableCart(tableToken) }),
     });
@@ -87,8 +88,7 @@ export function useBulkRemoveCartItems(tableToken: string) {
     const queryClient = useQueryClient();
     return useMutation({
         mutationFn: (menuItemIds: string[]) => {
-            const session = getSessionToken(tableToken);
-            return api.post(`/public/table-cart/${tableToken}/bulk-remove?session=${session}`, { menuItemIds });
+            return api.post(`/public/table-cart/${tableToken}/bulk-remove`, { menuItemIds }, sessionHeaders(tableToken));
         },
         onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tableCart(tableToken) }),
     });

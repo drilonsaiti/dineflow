@@ -4,7 +4,11 @@
 // staff-facing must always come from the network. The one exception is
 // the public menu GET, cached network-first so a customer's menu page
 // doesn't go fully blank on a dropped connection (see registerSW.ts).
-const SHELL_CACHE = 'qr-saas-shell-v1';
+// Named after the build (registerSW.ts passes ?v=<build id>), so each deploy
+// gets a fresh cache and `activate` deletes the previous build's pages, whose
+// script references would otherwise point at files that no longer exist.
+const BUILD = new URL(self.location.href).searchParams.get('v') || 'dev';
+const SHELL_CACHE = 'qr-saas-shell-' + BUILD;
 const SHELL_ASSETS = ['/', '/admin', '/manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -24,12 +28,16 @@ self.addEventListener('fetch', (event) => {
 
     // Network-first for the public menu API so a customer sees the last
     // known menu if their connection drops — never for anything else.
-    if (url.pathname.startsWith('/public/menu/')) {
+    if (event.request.method === 'GET' && url.pathname.startsWith('/public/menu/')) {
         event.respondWith(
             fetch(event.request)
                 .then((res) => {
-                    const clone = res.clone();
-                    caches.open(SHELL_CACHE).then((cache) => cache.put(event.request, clone));
+                    // Keep only good answers: caching a 429 or 500 would show
+                    // that error offline instead of the last real menu.
+                    if (res.ok) {
+                        const clone = res.clone();
+                        caches.open(SHELL_CACHE).then((cache) => cache.put(event.request, clone));
+                    }
                     return res;
                 })
                 .catch(() => caches.match(event.request)),

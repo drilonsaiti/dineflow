@@ -6,7 +6,7 @@ import {useState} from 'react';
 import {BarChart3, CalendarDays, ChefHat, ClipboardList, LayoutDashboard, LogOut, Menu, QrCode, Settings, Users, Utensils, X} from 'lucide-react';
 import {supabase} from '@/lib/supabase';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/Select';
-import {Dialog, DialogContent} from '@/components/ui/Dialog';
+import {Dialog, DialogContent, DialogTitle} from '@/components/ui/Dialog';
 import {useMyMembership, useVenuesMine} from '@/hooks/useVenues';
 import {ThemeToggle} from '@/components/ThemeToggle';
 
@@ -74,7 +74,7 @@ export function AdminNav() {
     return <>
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-white/[0.07] bg-[#191b19] px-3 py-6 lg:flex">{navigation()}</aside>
         <div className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-hairline bg-canvas/95 px-4 backdrop-blur dark:border-gray-800 dark:bg-surface-dark/95 lg:hidden"><button onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-ink hover:bg-surface-card dark:text-white" aria-label="Open navigation"><Menu className="h-5 w-5"/></button><span className="font-display font-semibold text-ink dark:text-white">DineFlow</span></div>
-        <Dialog open={mobileOpen} onOpenChange={setMobileOpen}><DialogContent className="left-0 top-0 flex h-full w-[min(86vw,300px)] max-w-none translate-x-0 translate-y-0 flex-col rounded-none border-r border-white/[0.07] bg-[#191b19] p-5 sm:hidden">{navigation(true)}</DialogContent></Dialog>
+        <Dialog open={mobileOpen} onOpenChange={setMobileOpen}><DialogContent aria-describedby={undefined} className="left-0 top-0 flex h-full w-[min(86vw,300px)] max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto overscroll-contain rounded-none border-r border-white/[0.07] bg-[#191b19] p-5 lg:hidden"><DialogTitle className="sr-only">Navigation</DialogTitle>{navigation(true)}</DialogContent></Dialog>
         {venueId && <nav aria-label="Quick navigation" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-hairline bg-canvas/95 px-2 pt-2 shadow-[0_-8px_24px_rgba(0,0,0,.08)] backdrop-blur dark:border-white/10 dark:bg-surface-dark/95 lg:hidden" style={{paddingBottom: 'max(.5rem, env(safe-area-inset-bottom))'}}>
             {serviceLinks.map(link => {
                 const Icon = iconMap[link.label as keyof typeof iconMap];

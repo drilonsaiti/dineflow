@@ -15,6 +15,7 @@ import {
 } from '@/hooks/useTableRequestsPublic';
 import {useVenueCurrencyPublic} from '../../layout';
 import {formatCents} from '@/lib/money';
+import {GuestLoadError} from '@/components/GuestLoadError';
 
 const STATUS_STEPS = [
     'RECEIVED',
@@ -39,7 +40,7 @@ export default function OrderTrackingPage({
 
     const currency = useVenueCurrencyPublic();
 
-    const {data: order, error} = useOrderTracking(orderId, token);
+    const {data: order, error, refetch: refetchOrder} = useOrderTracking(orderId, token);
     const {data: estimatedWaitData} = useEstimatedWait(venueSlug);
     const {data: activeRequests = []} = useActiveTableRequests(token);
 
@@ -92,11 +93,7 @@ export default function OrderTrackingPage({
     }
 
     if (error && !order) {
-        return (
-            <div className="p-8 text-center text-muted">
-                {(error as Error).message}
-            </div>
-        );
+        return <GuestLoadError error={error} onRetry={() => refetchOrder()}/>;
     }
 
     if (!order) {
@@ -148,7 +145,7 @@ export default function OrderTrackingPage({
                         className="absolute left-0 right-0 top-[18px] -z-10 mx-[18px] h-0.5 bg-surface-strong dark:bg-gray-700"
                     >
                         <div
-                            className="h-full transition-all"
+                            className="h-full transition-[width] duration-500 motion-reduce:transition-none"
                             style={{
                                 width:
                                     currentIndex <= 0

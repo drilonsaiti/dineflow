@@ -11,5 +11,5 @@ export interface TableRow {
     isActive: boolean;
     token: string;
     orderingUrl: string;
-    qrDataUrl: string;
+    qrDataUrl?: string; // only when fetched with {withQr: true}
 }

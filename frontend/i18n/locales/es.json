@@ -28,7 +28,10 @@
     "notePlaceholder": "Sin cebolla, extra picante, etc.",
     "addToCart": "Añadir al carrito · {price}",
     "chooseAtLeast": "Elige al menos {n} {group}.",
-    "choose": "Elige {group}."
+    "choose": "Elige {group}.",
+    "close": "Cerrar",
+    "decreaseQuantity": "Disminuir cantidad",
+    "increaseQuantity": "Aumentar cantidad"
   },
   "cart": {
     "title": "Pedido de la mesa",
@@ -54,7 +57,9 @@
     "decreaseQuantity": "Disminuir cantidad",
     "increaseQuantity": "Aumentar cantidad",
     "remove": "Eliminar",
-    "detailsToggle": "Añadir tu nombre, teléfono o una nota (opcional)"
+    "detailsToggle": "Añadir tu nombre, teléfono o una nota (opcional)",
+    "viewCartOne": "Ver carrito · {count} artículo",
+    "viewCartMany": "Ver carrito · {count} artículos"
   },
   "tracking": {
     "orderLabel": "Pedido",
@@ -85,7 +90,12 @@
     "submit": "Enviar",
     "submitting": "Enviando…",
     "thanksForFeedback": "¡Gracias por tus comentarios! 🙏",
-    "addMoreItems": "Añadir más artículos"
+    "addMoreItems": "Añadir más artículos",
+    "statusCancelled": "Cancelado",
+    "loading": "Cargando pedido…",
+    "orderStatus": "Estado del pedido",
+    "itemizedBill": "Cuenta detallada",
+    "addTip": "Añadir propina"
   },
   "tab": {
     "loading": "Cargando…",
@@ -99,6 +109,12 @@
     "banner": "Estás sin conexión — mostrando el último menú cargado. Los pedidos están pausados hasta que vuelvas a estar conectado."
   },
   "deactivated": {
-    "askStaff": "Pide ayuda a un miembro del personal."
+    "askStaff": "Pide ayuda a un miembro del personal.",
+    "title": "El código QR de esta mesa no está activo."
+  },
+  "common": {
+    "retry": "Reintentar",
+    "loadFailed": "Algo salió mal. Comprueba tu conexión e inténtalo de nuevo.",
+    "notPaired": "Este teléfono no está conectado a la visita de tu mesa. Pide un código de emparejamiento al personal."
   }
 }

@@ -25,11 +25,11 @@ export default function AcceptInvitation({params}: {params: Promise<{id: string}
     return <main className="mx-auto max-w-md p-6">
         <h1 className="text-2xl">Join your team</h1>
         <form onSubmit={accept} className="mt-6 grid gap-4">
-            <label>Choose your account PIN (4–6 digits)
+            <label>Choose your account PIN (6 digits)
                 <input className="input mt-1" type="password" inputMode="numeric" autoComplete="new-password"
-                    pattern="[0-9]{4,6}" required value={pin} onChange={event => setPin(event.target.value)}/>
+                    pattern="[0-9]{6}" minLength={6} maxLength={6} required value={pin} onChange={event => setPin(event.target.value.replace(/\D/g, ''))}/>
             </label>
-            <p className="text-sm">This PIN will be your staff sign-in for all your DineFlow venues.</p>
+            <p className="text-sm">This PIN will be your staff sign-in for all your DineFlow venues. If you own a venue, keep signing in with the email link instead.</p>
             {error && <p role="alert">{error}</p>}
             <button className="btn-primary" disabled={busy}>Accept invitation</button>
         </form>

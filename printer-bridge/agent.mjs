@@ -34,8 +34,10 @@ function print(job) {
 }
 
 for (;;) {
+    let printed = false;
     try {
         const {job} = await post('/printer-agent/claim');
+        printed = Boolean(job);
         if (job) {
             let status = 'PRINTED';
             try { await print(job); }
@@ -46,6 +48,8 @@ for (;;) {
                 catch (err) { console.error('Print receipt pending:', err.message); await delay(5000); }
             }
         }
-    } catch (err) { console.error('Print queue unavailable:', err.message); }
-    await delay(2500);
+    } catch (err) { console.error('Print queue unavailable:', err.message); await delay(10000); continue; }
+    // After a ticket, check straight away for the next one so a rush prints
+    // without a 2.5s gap per ticket. After an error, wait longer (above).
+    if (!printed) await delay(2500);
 }

@@ -18,7 +18,10 @@
     "notePlaceholder": "Pa qepë, ekstra pikante, etj.",
     "addToCart": "Shto në shportë · {price}",
     "chooseAtLeast": "Ju lutemi zgjidhni të paktën {n} {group}.",
-    "choose": "Ju lutemi zgjidhni {group}."
+    "choose": "Ju lutemi zgjidhni {group}.",
+    "close": "Mbyll",
+    "decreaseQuantity": "Ul sasinë",
+    "increaseQuantity": "Rrit sasinë"
   },
   "cart": {
     "title": "Porosia e tavolinës",
@@ -44,7 +47,9 @@
     "decreaseQuantity": "Zvogëlo sasinë",
     "increaseQuantity": "Rrit sasinë",
     "remove": "Hiq",
-    "detailsToggle": "Shto emrin, telefonin ose një shënim (opsional)"
+    "detailsToggle": "Shto emrin, telefonin ose një shënim (opsional)",
+    "viewCartOne": "Shiko shportën · {count} artikull",
+    "viewCartMany": "Shiko shportën · {count} artikuj"
   },
   "tracking": {
     "orderLabel": "Porosia",
@@ -75,7 +80,12 @@
     "submit": "Dërgo",
     "submitting": "Duke dërguar…",
     "thanksForFeedback": "Faleminderit për komentin! 🙏",
-    "addMoreItems": "Shto artikuj të tjerë"
+    "addMoreItems": "Shto artikuj të tjerë",
+    "statusCancelled": "Anuluar",
+    "loading": "Po ngarkohet porosia…",
+    "orderStatus": "Statusi i porosisë",
+    "itemizedBill": "Fatura e detajuar",
+    "addTip": "Shto bakshish"
   },
   "tab": {
     "loading": "Duke ngarkuar…",
@@ -89,6 +99,22 @@
     "banner": "Jeni jashtë linje — po shfaqet menyja e fundit e ngarkuar. Porositë janë pezulluar derisa të riktheheni online."
   },
   "deactivated": {
-    "askStaff": "Ju lutemi kërkoni ndihmë nga një anëtar i stafit."
+    "askStaff": "Ju lutemi kërkoni ndihmë nga një anëtar i stafit.",
+    "title": "Kodi QR i kësaj tavoline nuk është aktiv."
+  },
+  "recommendation": {
+    "badge": "Zgjedhja e kuzhinierit sonte",
+    "limitedQuantity": "Sasi e kufizuar",
+    "remaining": "{n} të mbetura",
+    "until": "E disponueshme deri në {time}"
+  },
+  "popular": {
+    "title": "Të njohura sot",
+    "ordersToday": "{n} porosi sot"
+  },
+  "common": {
+    "retry": "Provo përsëri",
+    "loadFailed": "Diçka shkoi keq. Kontrollo lidhjen dhe provo përsëri.",
+    "notPaired": "Ky telefon nuk është i lidhur me vizitën e tavolinës suaj. Kërkoni një kod lidhjeje nga stafi."
   }
 }
