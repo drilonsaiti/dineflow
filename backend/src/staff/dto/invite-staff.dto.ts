@@ -1,5 +1,6 @@
 import {IsEmail, IsEnum, Matches} from 'class-validator';
 import {VenueRole} from '@prisma/client';
+import {NEW_PIN_PATTERN} from '../staff-pin';
 
 export class InviteStaffDto {
     @IsEmail()
@@ -11,6 +12,6 @@ export class InviteStaffDto {
 }
 
 export class AcceptInviteDto {
-    @Matches(/^\d{4,6}$/)
+    @Matches(NEW_PIN_PATTERN, {message: 'PIN must be 6 digits'})
     pin!: string;
 }

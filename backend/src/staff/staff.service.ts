@@ -1,7 +1,8 @@
-import {BadRequestException, ForbiddenException, GoneException, Injectable} from '@nestjs/common';
+import {BadRequestException, ForbiddenException, GoneException, Injectable, NotFoundException} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {createClient, SupabaseClient} from '@supabase/supabase-js';
 import {PrismaService} from '../prisma/prisma.service';
+import {requiredAppUrl} from '../common/app-urls';
 import {InviteStaffDto} from './dto/invite-staff.dto';
 import {staffPinPassword} from './staff-pin';
 import {VenueRole} from '@prisma/client';
@@ -19,7 +20,7 @@ export class StaffService {
         private readonly prisma: PrismaService,
         config: ConfigService,
     ) {
-        this.appUrl = config.get('PUBLIC_APP_URL') ?? 'http://localhost:3000';
+        this.appUrl = requiredAppUrl('PUBLIC_APP_URL', key => config.get<string>(key));
         this.pinSecret = config.getOrThrow('STAFF_PIN_SECRET');
         // service_role key — same one StorageService already uses — required for
         // the admin.inviteUserByEmail / admin.listUsers calls below. Never sent
@@ -163,20 +164,44 @@ export class StaffService {
                 throw new BadRequestException('This venue has reached its staff limit.');
             }
             await tx.venueMembership.create({data: {userId, venueId: venue.id, role: invite.role}});
+            // An owner's account must not become PIN-protected (PIN login
+            // refuses owners anyway). They keep signing in with the email link.
+            if (await tx.venueMembership.count({where: {userId, role: 'OWNER'}})) {
+                return {venueId: venue.id, pinSet: false};
+            }
             const {error} = await this.adminClient.auth.admin.updateUserById(userId, {
                 password: staffPinPassword(normalizedEmail, pin, this.pinSecret),
             });
             if (error) throw new BadRequestException('Could not set your PIN.');
-            return {venueId: venue.id};
+            return {venueId: venue.id, pinSet: true};
         });
     }
 
-    async remove(venueId: string, membershipUserId: string, requestingUserId: string) {
+    async remove(venueId: string, membershipUserId: string, requestingUserId: string, actorRole: VenueRole) {
         if (membershipUserId === requestingUserId) {
             throw new BadRequestException("You can't remove yourself from the venue.");
         }
-        return this.prisma.withVenueScope(venueId, (tx) =>
-            tx.venueMembership.delete({where: {userId_venueId: {userId: membershipUserId, venueId}}}),
-        );
+        return this.prisma.withVenueScope(venueId, async (tx) => {
+            // Lock the venue so two concurrent removals can't both pass the
+            // "last owner" check below.
+            await tx.$queryRaw`SELECT id FROM "Venue" WHERE id = ${venueId}::uuid FOR UPDATE`;
+            const target = await tx.venueMembership.findUnique({where: {userId_venueId: {userId: membershipUserId, venueId}}});
+            if (!target) throw new NotFoundException('Staff member not found.');
+            assertCanRemove(actorRole, target.role);
+            if (target.role === 'OWNER' && await tx.venueMembership.count({where: {venueId, role: 'OWNER'}}) <= 1) {
+                throw new BadRequestException('A venue must keep at least one owner.');
+            }
+            await tx.staffTableAssignment.deleteMany({where: {venueId, userId: membershipUserId}});
+            return tx.venueMembership.delete({where: {userId_venueId: {userId: membershipUserId, venueId}}});
+        });
     }
+}
+
+/** Who may remove whom. Owners can remove anyone (the last owner is protected
+ * separately); managers can only remove floor and station roles, never an
+ * owner or another manager. Mirrors checkInviteRole. */
+export function assertCanRemove(actorRole: VenueRole | string, targetRole: VenueRole | string) {
+    if (actorRole === 'OWNER') return;
+    if (actorRole === 'MANAGER' && !['OWNER', 'MANAGER'].includes(targetRole)) return;
+    throw new ForbiddenException('You cannot remove someone with that role.');
 }

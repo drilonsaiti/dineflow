@@ -10,6 +10,7 @@ import {Logger} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {PrismaService} from '../prisma/prisma.service';
 import {verifySupabaseJwt} from '../auth/verify-supabase-jwt';
+import {requiredAppUrl} from '../common/app-urls';
 
 /**
  * Real-time feed for staff dashboards (section 10/11). Rooms:
@@ -32,7 +33,7 @@ import {verifySupabaseJwt} from '../auth/verify-supabase-jwt';
  * client-supplied venueId.
  */
 @WebSocketGateway({
-    cors: {origin: process.env.FRONTEND_URL ?? 'http://localhost:3000'},
+    cors: {origin: requiredAppUrl('FRONTEND_URL')},
 })
 export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @WebSocketServer() server!: Server;

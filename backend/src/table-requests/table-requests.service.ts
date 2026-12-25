@@ -55,7 +55,7 @@ export class TableRequestsService {
     async getActiveForTable(tableToken: string, sessionToken: string) {
         const table = await this.tablesService.resolveByToken(tableToken);
         return this.prisma.withVenueScope(table.venueId, async tx => {
-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
+            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, sessionToken);
             return tx.tableRequest.findMany({where: {sessionId: visit.id, status: {not: 'RESOLVED'}}});
         });
     }

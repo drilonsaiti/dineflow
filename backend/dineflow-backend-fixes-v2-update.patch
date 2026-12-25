@@ -1,0 +1,171 @@
+diff --git a/backend/src/analytics/public-wait.controller.ts b/backend/src/analytics/public-wait.controller.ts
+index d0feb32..3df94a4 100644
+--- a/backend/src/analytics/public-wait.controller.ts
++++ b/backend/src/analytics/public-wait.controller.ts
+@@ -31,16 +31,20 @@ export class PublicWaitController {
+         const cached = await this.cache.get<{avgMinutes: number | null}>(key);
+         if (cached) return cached;
+ 
++        // Start from this venue's recent orders (indexed by venue and time) and
++        // then read their events. Starting from the event table would scan
++        // every venue's history, because it has no index on time.
+         const since = new Date(Date.now() - WINDOW_MS);
+-        const events = await this.prisma.withVenueScope(venue.id, tx => tx.orderStatusEvent.findMany({
+-            where: {status: 'READY', changedAt: {gte: since}, order: {venueId: venue.id}},
+-            orderBy: {changedAt: 'desc'},
++        const orders = await this.prisma.withVenueScope(venue.id, tx => tx.order.findMany({
++            where: {venueId: venue.id, createdAt: {gte: since}, status: {in: ['READY', 'SERVED']}},
++            orderBy: {createdAt: 'desc'},
+             take: MAX_SAMPLES,
+-            select: {changedAt: true, order: {select: {statusEvents: {where: {status: 'RECEIVED'}, select: {changedAt: true}, take: 1}}}},
++            select: {statusEvents: {where: {status: {in: ['RECEIVED', 'READY']}}, select: {status: true, changedAt: true}, orderBy: {changedAt: 'asc'}}},
+         }));
+-        const minutes = events.flatMap(ready => {
+-            const received = ready.order.statusEvents[0];
+-            const value = received ? (ready.changedAt.getTime() - received.changedAt.getTime()) / 60_000 : -1;
++        const minutes = orders.flatMap(({statusEvents}) => {
++            const received = statusEvents.find(event => event.status === 'RECEIVED');
++            const ready = statusEvents.find(event => event.status === 'READY');
++            const value = received && ready ? (ready.changedAt.getTime() - received.changedAt.getTime()) / 60_000 : -1;
+             return value >= 0 ? [value] : [];
+         });
+         const result = {
+diff --git a/backend/src/app.module.ts b/backend/src/app.module.ts
+index eb04709..fe64a79 100644
+--- a/backend/src/app.module.ts
++++ b/backend/src/app.module.ts
+@@ -18,7 +18,7 @@ import {BillingModule} from './billing/billing.module';
+ import {TableCartModule} from "./table-cart/table-cart.module";
+ import {TableAssignmentsModule} from "./table-assignments/table-assignments.module";
+ import type {Request} from 'express';
+-import {clientIp, throttleTracker} from './common/throttle-tracker';
++import {clientIp, isPublicRoute, throttleTracker} from './common/throttle-tracker';
+ 
+ @Module({
+     imports: [
+@@ -27,11 +27,12 @@ import {clientIp, throttleTracker} from './common/throttle-tracker';
+         // per sign-in, guests per table and IP, printer per credential).
+         // Routes override it with @Throttle({default: ...}) where abuse risk
+         // is higher (PIN login, orders) or polling needs more room.
+-        // "ip": an overall ceiling per IP that routes never override, so
+-        // made-up tokens can't be used to escape the per-caller limit.
++        // "ip": an overall ceiling per IP that routes never override. One
++        // guest phone polls up to about 32 times a minute, so this leaves
++        // room for roughly 90 phones on a venue's shared Wi-Fi.
+         ThrottlerModule.forRoot([
+-            {name: 'default', ttl: 60_000, limit: 60, getTracker: (req) => throttleTracker(req as Request)},
+-            {name: 'ip', ttl: 60_000, limit: 1_200, getTracker: (req) => 'ip:' + clientIp(req as Request)},
++            {name: 'default', ttl: 60_000, limit: 60, getTracker: (req, context) => throttleTracker(req as Request, isPublicRoute(context))},
++            {name: 'ip', ttl: 60_000, limit: 3_000, getTracker: (req) => 'ip:' + clientIp(req as Request)},
+         ]),
+         CacheModule.register({isGlobal: true}),
+         PrismaModule,
+diff --git a/backend/src/common/throttle-tracker.ts b/backend/src/common/throttle-tracker.ts
+index 0de83a1..aa5f580 100644
+--- a/backend/src/common/throttle-tracker.ts
++++ b/backend/src/common/throttle-tracker.ts
+@@ -1,5 +1,7 @@
+ import {createHash} from 'node:crypto';
++import type {ExecutionContext} from '@nestjs/common';
+ import type {Request} from 'express';
++import {IS_PUBLIC_KEY} from '../auth/public.decorator';
+ 
+ const short = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 32);
+ 
+@@ -19,24 +21,39 @@ export function clientIp(req: Request): string {
+  *
+  * A restaurant's guests, staff and printer usually share one public IP (the
+  * venue Wi-Fi), so limiting by IP alone makes a busy dining room throttle
+- * itself. Instead:
+- * - signed-in staff count per sign-in token,
+- * - the printer agent counts per printer credential,
+- * - guests count per (IP, table token), so one table can't use up another's
+- *   allowance,
+- * - anything else counts per IP.
+- * The separate "ip" throttler in AppModule still caps each IP overall, so
+- * rotating made-up tokens doesn't remove the limit.
++ * itself. The caller is therefore identified by what the ROUTE checks, never
++ * by whichever header happens to be present. A header the route ignores is
++ * free to invent, and trusting it would give an attacker a fresh allowance on
++ * every request:
++ * - routes that need sign-in: per sign-in token,
++ * - public guest routes (/public/...): per (IP, table token),
++ * - the printer agent (/printer-agent/...): per printer credential,
++ * - every other public route (PIN sign-in, PIN set-up, webhooks): per IP.
++ * The separate "ip" throttler in AppModule caps each IP overall, which bounds
++ * callers who invent table tokens or sign-in tokens.
+  */
+-export function throttleTracker(req: Request): string {
+-    const auth = header(req, 'authorization');
+-    if (auth?.startsWith('Bearer ')) return 'user:' + short(auth.slice(7));
+-    const printer = header(req, 'x-printer-token');
+-    if (printer) return 'printer:' + short(printer);
+-    const params = (req.params ?? {}) as Record<string, unknown>;
+-    const body = (req.body ?? {}) as Record<string, unknown>;
+-    const query = (req.query ?? {}) as Record<string, unknown>;
+-    const table = [params.token, body.tableToken, query.table].find((v): v is string => typeof v === 'string' && v.length > 0);
++export function throttleTracker(req: Request, isPublicRoute: boolean): string {
+     const ip = clientIp(req);
+-    return table ? `table:${ip}:${short(table)}` : 'ip:' + ip;
++    if (!isPublicRoute) {
++        const auth = header(req, 'authorization');
++        return auth?.startsWith('Bearer ') ? 'user:' + short(auth.slice(7)) : 'ip:' + ip;
++    }
++
++    const path = (req.originalUrl ?? req.url ?? '').split('?')[0].toLowerCase();
++    if (path.startsWith('/public/')) {
++        const params = (req.params ?? {}) as Record<string, unknown>;
++        const body = (req.body ?? {}) as Record<string, unknown>;
++        const query = (req.query ?? {}) as Record<string, unknown>;
++        const table = [params.token, body.tableToken, query.table].find((v): v is string => typeof v === 'string' && v.length > 0);
++        if (table) return `table:${ip}:${short(table)}`;
++    } else if (path.startsWith('/printer-agent/')) {
++        const printer = header(req, 'x-printer-token');
++        if (printer) return 'printer:' + short(printer);
++    }
++    return 'ip:' + ip;
++}
++
++/** True when the route (or its controller) carries @Public(). */
++export function isPublicRoute(context: ExecutionContext): boolean {
++    return Boolean(Reflect.getMetadata(IS_PUBLIC_KEY, context.getHandler()) ?? Reflect.getMetadata(IS_PUBLIC_KEY, context.getClass()));
+ }
+diff --git a/backend/test/review-fixes.test.cjs b/backend/test/review-fixes.test.cjs
+index 4687ddb..94abd1e 100644
+--- a/backend/test/review-fixes.test.cjs
++++ b/backend/test/review-fixes.test.cjs
+@@ -101,18 +101,27 @@ test('reactivating a table respects the plan limit', async () => {
+ });
+ 
+ test('rate-limit keys separate staff, printers and tables sharing one IP', () => {
+-    const base = {ip: '198.51.100.7', headers: {}, params: {}, body: {}, query: {}};
+-    const staffA = throttleTracker({...base, headers: {authorization: 'Bearer token-a'}});
+-    const staffB = throttleTracker({...base, headers: {authorization: 'Bearer token-b'}});
+-    const printer = throttleTracker({...base, headers: {'x-printer-token': 'p'}});
+-    const table1 = throttleTracker({...base, params: {token: 'table-1'}});
+-    const table2 = throttleTracker({...base, body: {tableToken: 'table-2'}});
+-    const anonymous = throttleTracker(base);
++    const at = (originalUrl, rest = {}) => ({ip: '198.51.100.7', headers: {}, params: {}, body: {}, query: {}, originalUrl, ...rest});
++    const staffA = throttleTracker(at('/venues/v/orders', {headers: {authorization: 'Bearer token-a'}}), false);
++    const staffB = throttleTracker(at('/venues/v/orders', {headers: {authorization: 'Bearer token-b'}}), false);
++    const printer = throttleTracker(at('/printer-agent/claim', {headers: {'x-printer-token': 'p'}}), true);
++    const table1 = throttleTracker(at('/public/tables/table-1', {params: {token: 'table-1'}}), true);
++    const table2 = throttleTracker(at('/public/orders', {body: {tableToken: 'table-2'}}), true);
++    const anonymous = throttleTracker(at('/auth/staff-login'), true);
+     assert.equal(new Set([staffA, staffB, printer, table1, table2, anonymous]).size, 6);
+     assert.equal(anonymous, 'ip:198.51.100.7');
+     assert.ok(!staffA.includes('token-a'), 'raw tokens must not be stored as keys');
+ });
+ 
++test('headers and parameters a public route ignores cannot buy a new rate-limit allowance', () => {
++    const spoof = {headers: {authorization: 'Bearer made-up', 'x-printer-token': 'made-up'}, query: {table: 'made-up'}, body: {tableToken: 'made-up'}, params: {}};
++    for (const url of ['/auth/staff-login', '/auth/staff-login/enroll?table=made-up', '/billing/webhook']) {
++        assert.equal(throttleTracker({ip: '198.51.100.7', originalUrl: url, ...spoof}, true), 'ip:198.51.100.7');
++    }
++    const pair = {ip: '198.51.100.7', originalUrl: '/public/tables/real/pair', headers: {}, query: {}, body: {}, params: {token: 'real'}};
++    assert.equal(throttleTracker({...pair, ...spoof, params: pair.params}, true), throttleTracker(pair, true));
++});
++
+ test('only known menu languages reach the cache key', () => {
+     assert.equal(menuLanguage('MK'), 'mk');
+     assert.equal(menuLanguage('al'), 'al');

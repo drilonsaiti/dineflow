@@ -116,7 +116,7 @@ export class OrdersService {
     async checkoutReceipt(token: string, checkoutKey: string, sessionToken: string) {
         const table = await this.tablesService.resolveByToken(token);
         return this.prisma.withVenueScope(table.venueId, async tx => {
-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
+            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, sessionToken);
             const order = await tx.order.findFirst({where: {sessionId: visit.id, checkoutKey, placedByUserId: null}, select: {id: true}});
             if (!order) throw new NotFoundException('No ticket was placed for this checkout.');
             return order;
@@ -127,7 +127,7 @@ export class OrdersService {
     async getForCustomer(orderId: string, tableToken: string, sessionToken: string) {
         const table = await this.tablesService.resolveByToken(tableToken);
         return this.prisma.withVenueScope(table.venueId, async tx => {
-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
+            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, sessionToken);
             const receipt = await tx.order.findFirst({where: {id: orderId, sessionId: visit.id, venueId: table.venueId}, select: {
                 id: true, status: true, dailyNumber: true, totalCents: true, currency: true, customerName: true,
                 items: {select: {id: true, quantity: true, lineTotalCents: true, note: true, itemName: true, menuItem: {select: {name: true}}}},
@@ -160,7 +160,9 @@ export class OrdersService {
                     },
                 },
                 orderBy: [{createdAt: 'asc'}, {id: 'asc'}],
-                take: take === undefined ? undefined : Math.max(1, Math.min(take, 200)),
+                // Open tickets only, oldest first. Capped so tickets left open
+                // for days can't make every dashboard refresh unbounded.
+                take: Math.max(1, Math.min(take ?? 200, 200)),
                 skip,
             }),
         );
@@ -291,7 +293,7 @@ export class OrdersService {
     async submitFeedback(orderId: string, dto: SubmitFeedbackDto) {
         const table = await this.tablesService.resolveByToken(dto.tableToken);
         return this.prisma.withVenueScope(table.venueId, async tx => {
-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, dto.sessionToken);
+            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, dto.sessionToken);
             const order = await tx.order.findFirst({where: {id: orderId, sessionId: visit.id, venueId: table.venueId}, select: {status: true}});
             if (!order) throw new NotFoundException('Order not found.');
             if (order.status !== OrderStatus.SERVED) throw new BadRequestException('You can rate your order once it has been served.');
@@ -309,7 +311,7 @@ export class OrdersService {
     async getTableTab(tableToken: string, sessionToken: string) {
         const table = await this.tablesService.resolveByToken(tableToken);
         return this.prisma.withVenueScope(table.venueId, async (tx) => {
-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
+            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, sessionToken);
             const orders = await tx.order.findMany({
                 where: {
                     venueId: table.venueId,

@@ -9,6 +9,8 @@ import {CreateTagDto} from './dto/tag.dto';
 import {CACHE_MANAGER} from '@nestjs/cache-manager';
 import {Cache} from 'cache-manager';
 
+import {MENU_LANGUAGES, menuLanguage} from './menu-languages';
+
 const ITEM_INCLUDE = {
     tags: {include: {tag: true}},
     modifierGroups: {include: {options: true}, orderBy: {displayOrder: 'asc' as const}},
@@ -289,7 +291,8 @@ export class MenuService {
      * one venue's data by construction (only that venue's categories/items
      * are ever queried), and only ever returns available items' visibility
      * flag as-is so the frontend can grey out unavailable items. */
-    async getPublicMenu(venueSlug: string, lang?: string) {
+    async getPublicMenu(venueSlug: string, requestedLang?: string) {
+        const lang = menuLanguage(requestedLang);
         const cacheKey = `public-menu:${venueSlug}:${lang ?? 'default'}`;
         const cached = await this.cache.get(cacheKey);
         if (cached) return cached;
@@ -313,10 +316,11 @@ export class MenuService {
             return {venue, categories, orderCountByItem, totalOrdersToday};
         });
 
+        const translateTo = lang && venue.supportedLanguages.includes(lang) ? lang : undefined;
         for (const category of result.categories) {
-            this.applyTranslation(category, lang);
+            this.applyTranslation(category, translateTo);
             for (const item of category.items as any[]) {
-                this.applyTranslation(item, lang);
+                this.applyTranslation(item, translateTo);
                 item.isAvailable = item.isAvailable && !item.takeawayOnly && availableAt(item.availableFrom, item.availableTo, venue.timezone);
                 item.isRecommended = item.isChefRecommendation;
                 item.orderCountToday = result.orderCountByItem.get(item.id) ?? 0;
@@ -340,11 +344,10 @@ export class MenuService {
 
         if (!venue) return;
 
-        await this.cache.del(`public-menu:${venue.slug}:default`);
-
-        for (const lang of venue.supportedLanguages) {
-            await this.cache.del(`public-menu:${venue.slug}:${lang}`);
-        }
+        // Every key getPublicMenu can create for this slug: the default plus
+        // each known language code (not only the venue's own, since a guest
+        // may ask for any known code and get the default text under it).
+        await Promise.all(['default', ...MENU_LANGUAGES].map(code => this.cache.del(`public-menu:${venue.slug}:${code}`)));
     }
 
     /** Overlays a translated name/description onto the object if the venue
@@ -353,7 +356,9 @@ export class MenuService {
      * translation is missing for one item. */
     private applyTranslation(entity: any, lang?: string) {
         if (!lang || !entity.translations) return;
-        const t = (entity.translations as Record<string, { name?: string; description?: string }>)[lang];
+        const translations = entity.translations as Record<string, { name?: string; description?: string }>;
+        if (!Object.prototype.hasOwnProperty.call(translations, lang)) return;
+        const t = translations[lang];
         if (t?.name) entity.name = t.name;
         if (t?.description) entity.description = t.description;
     }

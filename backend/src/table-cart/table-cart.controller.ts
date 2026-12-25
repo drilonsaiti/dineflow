@@ -1,3 +1,4 @@
+import {TableSession} from '../common/table-session.decorator';
 import {Body, Controller, Delete, Get, Param, Patch, Post, Query} from '@nestjs/common';
 import {Throttle} from '@nestjs/throttler';
 import {TableCartService} from './table-cart.service';
@@ -9,9 +10,10 @@ export class TableCartController {
     constructor(private readonly cartService: TableCartService) {
     }
 
+    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
     @Public()
     @Get(':token')
-    list(@Param('token') token: string, @Query('session') session: string) {
+    list(@Param('token') token: string, @TableSession() session: string) {
         return this.cartService.list(token, session);
     }
 
@@ -28,7 +30,7 @@ export class TableCartController {
     update(
         @Param('token') token: string,
         @Param('itemId') itemId: string,
-        @Query('session') session: string,
+        @TableSession() session: string,
         @Body() dto: UpdateCartItemDto,
     ) {
         return this.cartService.update(token, itemId, session, dto);
@@ -37,7 +39,7 @@ export class TableCartController {
     @Throttle({ default: { limit: 30, ttl: 60_000 } })
     @Public()
     @Delete(':token/items/:itemId')
-    remove(@Param('token') token: string, @Param('itemId') itemId: string, @Query('session') session: string) {
+    remove(@Param('token') token: string, @Param('itemId') itemId: string, @TableSession() session: string) {
         return this.cartService.remove(token, itemId, session);
     }
 
@@ -45,7 +47,7 @@ export class TableCartController {
     @Post(':token/bulk-remove')
     bulkRemove(
         @Param('token') token: string,
-        @Query('session') session: string,
+        @TableSession() session: string,
         @Body('menuItemIds') menuItemIds: string[],
     ) {
         return this.cartService.removeByMenuItemIds(token, menuItemIds, session);

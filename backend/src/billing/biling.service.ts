@@ -2,6 +2,7 @@ import {BadRequestException, Injectable, RawBodyRequest} from '@nestjs/common';
 import {ConfigService} from '@nestjs/config';
 import {Request} from 'express';
 import Stripe from 'stripe';
+import {requiredAppUrl} from '../common/app-urls';
 import {PrismaService} from '../prisma/prisma.service';
 
 const PLAN_LIMITS = {
@@ -28,7 +29,7 @@ export class BillingService {
 
     async createCheckoutSession(venueId: string, plan: 'PRO' | 'BUSINESS', userEmail: string, operation: string) {
         const venue = await this.prisma.venue.findUniqueOrThrow({where: {id: venueId}});
-        const frontendUrl = this.config.get('PUBLIC_APP_URL') ?? 'http://localhost:3000';
+        const frontendUrl = requiredAppUrl('PUBLIC_APP_URL', key => this.config.get<string>(key));
 
         const session = await this.stripe.checkout.sessions.create({
             mode: 'subscription',
@@ -51,7 +52,7 @@ export class BillingService {
         if (!venue.stripeCustomerId) {
             throw new BadRequestException('No billing account yet — upgrade first.');
         }
-        const frontendUrl = this.config.get('PUBLIC_APP_URL') ?? 'http://localhost:3000';
+        const frontendUrl = requiredAppUrl('PUBLIC_APP_URL', key => this.config.get<string>(key));
         const session = await this.stripe.billingPortal.sessions.create({
             customer: venue.stripeCustomerId,
             return_url: `${frontendUrl}/admin/${venueId}/settings`,

@@ -1,4 +1,4 @@
-import {Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
+import {Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards} from '@nestjs/common';
 import {StaffService} from './staff.service';
 import {InviteStaffDto} from './dto/invite-staff.dto';
 import {VenueScopeGuard} from '../common/venue-scope.guard';
@@ -28,11 +28,11 @@ export class StaffController {
     @Delete(':userId')
     @Roles(VenueRole.OWNER, VenueRole.MANAGER)
     remove(
-        @CurrentVenue() scope: { venueId: string },
-        @Param('userId') userId: string,
+        @CurrentVenue() scope: { venueId: string; role: VenueRole },
+        @Param('userId', ParseUUIDPipe) userId: string,
         @CurrentUser() user: AuthenticatedUser,
     ) {
-        return this.staffService.remove(scope.venueId, userId, user.id);
+        return this.staffService.remove(scope.venueId, userId, user.id, scope.role);
     }
 
     @Get('shifts')

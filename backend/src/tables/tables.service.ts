@@ -6,6 +6,7 @@ import * as QRCode from 'qrcode';
 import archiver from 'archiver';
 import {PassThrough} from 'stream';
 import {PrismaService} from '../prisma/prisma.service';
+import {requiredAppUrl} from '../common/app-urls';
 import {CreateAreaDto, CreateTableDto, UpdateTableDto} from './dto/table.dto';
 
 @Injectable()
@@ -24,7 +25,7 @@ export class TablesService {
      * (see TablesService.resolveByToken) — the slug in the URL is only for
      * a nicer link/branding, never trusted on its own. */
     buildTableUrl(venueSlug: string, token: string): string {
-        const base = this.config.get<string>('PUBLIC_APP_URL') ?? 'http://localhost:3000';
+        const base = requiredAppUrl('PUBLIC_APP_URL', key => this.config.get<string>(key));
         return `${base}/r/${venueSlug}/t/${token}`;
     }
 
@@ -63,37 +64,32 @@ export class TablesService {
 
     // ---------- Tables ----------
 
-    async listTables(venueId: string) {
-        return this.prisma.withVenueScope(venueId, async (tx) => {
-            const venue = await tx.venue.findUniqueOrThrow({where: {id: venueId}});
-            const tables = await tx.table.findMany({
+    async listTables(venueId: string, withQr = false) {
+        const {venue, tables} = await this.prisma.withVenueScope(venueId, async (tx) => ({
+            venue: await tx.venue.findUniqueOrThrow({where: {id: venueId}, select: {slug: true}}),
+            tables: await tx.table.findMany({
                 where: {venueId},
                 include: {area: true},
                 orderBy: {label: 'asc'},
-            });
-            return Promise.all(
-                tables.map(async (t) => ({
-                    ...t,
-                    orderingUrl: this.buildTableUrl(venue.slug, t.token),
-                    qrDataUrl: await this.qrDataUrl(venue.slug, t.token),
-                })),
-            );
-        });
+            }),
+        }));
+        // QR drawing happens after the transaction so it doesn't hold a
+        // database connection while it runs.
+        return Promise.all(
+            tables.map(async (t) => ({
+                ...t,
+                orderingUrl: this.buildTableUrl(venue.slug, t.token),
+                ...(withQr ? {qrDataUrl: await this.qrDataUrl(venue.slug, t.token)} : {}),
+            })),
+        );
     }
 
     async createTable(venueId: string, dto: CreateTableDto) {
         return this.prisma.withVenueScope(venueId, async (tx) => {
-            const venue = await tx.venue.findUniqueOrThrow({where: {id: venueId}});
-
-            // Plan-gated seam from section 16, made real rather than decorative:
-            // FREE plan caps active tables at venue.maxTables.
-            const activeCount = await tx.table.count({where: {venueId, isActive: true}});
-            if (activeCount >= venue.maxTables) {
-                throw new BadRequestException(
-                    `Your plan (${venue.plan}) allows up to ${venue.maxTables} tables. ` +
-                    `Upgrade to add more.`,
-                );
-            }
+            // Plan-gated seam from section 16: plans cap active tables at
+            // venue.maxTables.
+            await this.assertTableCapacity(tx, venueId);
+            const venue = await tx.venue.findUniqueOrThrow({where: {id: venueId}, select: {slug: true}});
 
             if (dto.areaId) {
                 const area = await tx.area.findUnique({where: {id: dto.areaId}});
@@ -133,9 +129,30 @@ export class TablesService {
 
     async reactivateTable(venueId: string, tableId: string) {
         return this.prisma.withVenueScope(venueId, async (tx) => {
-            await this.assertTableInVenue(tx, venueId, tableId);
+            const table = await tx.table.findUnique({where: {id: tableId}});
+            if (!table || table.venueId !== venueId) throw new NotFoundException('Table not found');
+            if (table.isActive) return table;
+            // Reactivating counts against the plan's table limit, the same as
+            // creating a table; otherwise deactivate/create/reactivate would
+            // get around it.
+            await this.assertTableCapacity(tx, venueId);
             return tx.table.update({where: {id: tableId}, data: {isActive: true}});
         });
+    }
+
+    /** Throws when the venue already has as many active tables as its plan
+     * allows. Locks the venue row so two requests can't both take the last
+     * slot. Call inside withVenueScope. */
+    private async assertTableCapacity(tx: PrismaClient, venueId: string) {
+        await tx.$queryRaw`SELECT id FROM "Venue" WHERE id = ${venueId}::uuid FOR UPDATE`;
+        const venue = await tx.venue.findUniqueOrThrow({where: {id: venueId}, select: {plan: true, maxTables: true}});
+        const activeCount = await tx.table.count({where: {venueId, isActive: true}});
+        if (activeCount >= venue.maxTables) {
+            throw new BadRequestException(
+                `Your plan (${venue.plan}) allows up to ${venue.maxTables} active tables. ` +
+                `Deactivate a table or upgrade to add more.`,
+            );
+        }
     }
 
     /** New opaque token = old printed QR code stops working immediately
@@ -299,8 +316,22 @@ export class TablesService {
         if (!rows.length) throw new GoneException('This table is no longer active.');
     }
 
+    /** For changes (cart edits, orders, requests): locks the table row so
+     * writes for one table happen one at a time. */
     async requireVisit(tx: PrismaClient, tableId: string, venueId: string, token?: string, touch = false) {
         await this.lockTable(tx, tableId, venueId);
+        return this.findVisit(tx, tableId, venueId, token, touch);
+    }
+
+    /** For reads that guests poll (cart, tab, order status, requests). No row
+     * lock: polls from every phone at a table would otherwise queue behind
+     * each other and behind order placement. The caller has already checked
+     * the table is active through resolveByToken. */
+    async readVisit(tx: PrismaClient, tableId: string, venueId: string, token?: string) {
+        return this.findVisit(tx, tableId, venueId, token, false);
+    }
+
+    private async findVisit(tx: PrismaClient, tableId: string, venueId: string, token: string | undefined, touch: boolean) {
         if (!token) throw new GoneException('Ask staff to pair this device with your table.');
         const visit = await tx.tableSession.findFirst({where: {
             sessionToken: token, tableId, venueId, status: 'ACTIVE',

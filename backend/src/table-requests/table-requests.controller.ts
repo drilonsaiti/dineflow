@@ -1,3 +1,4 @@
+import {TableSession} from '../common/table-session.decorator';
 import {VenueRole} from '@prisma/client';
 import {Roles} from '../common/roles.decorator';
 import {Body, Controller, Get, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
@@ -45,9 +46,10 @@ export class TableRequestsController {
         return this.service.resolve(scope.venueId, id);
     }
 
+    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
     @Public()
     @Get('public/table-requests/:token/active')
-    getActive(@Param('token') token: string, @Query('session') session: string) {
+    getActive(@Param('token') token: string, @TableSession() session: string) {
         return this.service.getActiveForTable(token, session);
     }
 }

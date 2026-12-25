@@ -1,6 +1,8 @@
 import {IsTimeZone} from 'class-validator';
 import {SUPPORTED_CURRENCIES} from '../supported-currencies';
+import {MENU_LANGUAGES} from '../../menu/menu-languages';
 import {
+    ArrayMaxSize,
     IsArray,
     IsBoolean,
     IsHexColor,
@@ -70,6 +72,7 @@ export class UpdateVenueSettingsDto {
 
     @IsOptional()
     @IsArray()
-    @IsString({ each: true })
+    @ArrayMaxSize(MENU_LANGUAGES.length)
+    @IsIn(MENU_LANGUAGES, { each: true })
     supportedLanguages?: string[];
 }

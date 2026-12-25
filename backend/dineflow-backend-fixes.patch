@@ -1,0 +1,2126 @@
+From 7921a44db407068ca00dd86d0a2929ee49244805 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 18 Dec 2026 23:02:15 +0100
+Subject: [PATCH] fix(backend): apply the backend half of the December review
+ fixes
+
+The previous commit shipped only the frontend changes. The frontend now sends
+the guest session in the X-Table-Session header, which the old backend does
+not read, so cart, tab, bill and request calls returned 410 for every guest.
+This restores the matching backend: staff-removal rules, owner PIN refusal,
+per-caller rate limits and TRUST_PROXY_HOPS, menu language allow-list, header
+session with ?session= fallback, plan limit on reactivation, estimated-wait
+endpoint, image validation/resizing (sharp), required public URLs in
+production, lock-free guest reads, QR only on request, and unit tests.
+---
+ backend/.env.example                          |   7 +
+ backend/package-lock.json                     | 576 +++++++++++++++++-
+ backend/package.json                          |   1 +
+ backend/src/analytics/analytics.module.ts     |   3 +-
+ .../src/analytics/public-wait.controller.ts   |  52 ++
+ backend/src/app.module.ts                     |  16 +-
+ backend/src/auth/supabase-jwt.strategy.ts     |  21 +-
+ backend/src/billing/biling.service.ts         |   5 +-
+ backend/src/common/app-urls.ts                |  14 +
+ backend/src/common/table-session.decorator.ts |  18 +
+ backend/src/common/throttle-tracker.ts        |  42 ++
+ backend/src/main.ts                           |  26 +-
+ backend/src/menu/menu-languages.ts            |  13 +
+ backend/src/menu/menu.controller.ts           |  21 +-
+ backend/src/menu/menu.service.ts              |  23 +-
+ backend/src/orders/orders.controller.ts       |  21 +-
+ backend/src/orders/orders.gateway.ts          |   3 +-
+ backend/src/orders/orders.service.ts          |  12 +-
+ backend/src/printer/printer.controller.ts     |   3 +
+ backend/src/staff/dto/invite-staff.dto.ts     |   3 +-
+ backend/src/staff/staff-auth.controller.ts    |  34 +-
+ backend/src/staff/staff-pin.ts                |   3 +
+ backend/src/staff/staff.controller.ts         |   8 +-
+ backend/src/staff/staff.service.ts            |  39 +-
+ backend/src/storage/storage.service.ts        |  73 ++-
+ .../src/table-cart/table-cart.controller.ts   |  10 +-
+ backend/src/table-cart/table-cart.service.ts  |   2 +-
+ .../table-requests.controller.ts              |   4 +-
+ .../table-requests/table-requests.service.ts  |   2 +-
+ backend/src/tables/tables.controller.ts       |  12 +-
+ backend/src/tables/tables.service.ts          |  83 ++-
+ .../venues/dto/update-venue-settings.dto.ts   |   5 +-
+ backend/test/pin-login.test.cjs               |   2 +-
+ backend/test/review-fixes.test.cjs            | 146 +++++
+ 34 files changed, 1178 insertions(+), 125 deletions(-)
+ create mode 100644 backend/src/analytics/public-wait.controller.ts
+ create mode 100644 backend/src/common/app-urls.ts
+ create mode 100644 backend/src/common/table-session.decorator.ts
+ create mode 100644 backend/src/common/throttle-tracker.ts
+ create mode 100644 backend/src/menu/menu-languages.ts
+ create mode 100644 backend/test/review-fixes.test.cjs
+
+diff --git a/backend/.env.example b/backend/.env.example
+index 50d9ab8..6ca4e8a 100644
+--- a/backend/.env.example
++++ b/backend/.env.example
+@@ -27,10 +27,17 @@ SUPABASE_ANON_KEY="your-anon-key"
+ # Supabase Storage bucket for menu item photos / venue logos (section 11)
+ SUPABASE_STORAGE_BUCKET="menu-photos"
+ 
++# Required in production (the API refuses to start without them). Locally they
++# default to http://localhost:3000.
+ FRONTEND_URL="http://localhost:3000"
+ PUBLIC_APP_URL="http://localhost:3000"
+ PORT=4000
+ 
++# Number of proxies in front of the API, so rate limits and the PIN lockout see
++# each visitor's real IP. Railway: 1. Leave empty only when clients connect to
++# the API directly.
++TRUST_PROXY_HOPS=
++
+ 
+ STRIPE_SECRET_KEY="sk_test_..."
+ STRIPE_WEBHOOK_SECRET="whsec_..."
+diff --git a/backend/package-lock.json b/backend/package-lock.json
+index 7a4d6d6..3aa202d 100644
+--- a/backend/package-lock.json
++++ b/backend/package-lock.json
+@@ -35,6 +35,7 @@
+         "qrcode": "^1.5.4",
+         "reflect-metadata": "^0.2.2",
+         "rxjs": "^7.8.1",
++        "sharp": "^0.35.6",
+         "socket.io": "^4.7.5",
+         "stripe": "^17.3.1"
+       },
+@@ -304,6 +305,16 @@
+         "node": ">=12"
+       }
+     },
++    "node_modules/@emnapi/runtime": {
++      "version": "1.11.3",
++      "resolved": "https://registry.npmjs.org/@emnapi/runtime/-/runtime-1.11.3.tgz",
++      "integrity": "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==",
++      "license": "MIT",
++      "optional": true,
++      "dependencies": {
++        "tslib": "^2.4.0"
++      }
++    },
+     "node_modules/@eslint-community/eslint-utils": {
+       "version": "4.10.1",
+       "resolved": "https://registry.npmjs.org/@eslint-community/eslint-utils/-/eslint-utils-4.10.1.tgz",
+@@ -538,6 +549,506 @@
+         "url": "https://github.com/sponsors/nzakas"
+       }
+     },
++    "node_modules/@img/colour": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/@img/colour/-/colour-1.1.0.tgz",
++      "integrity": "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==",
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@img/sharp-darwin-arm64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-darwin-arm64/-/sharp-darwin-arm64-0.35.6.tgz",
++      "integrity": "sha512-KYADSb7k/uEBsH4qROTt7d3Kyw/6EhJ7U3cfAnS3lNLahelMWpLkCNkkYQEcC0fvo2B5v4zbRS+iNvcARKS57A==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-darwin-arm64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-darwin-x64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-darwin-x64/-/sharp-darwin-x64-0.35.6.tgz",
++      "integrity": "sha512-JmPryNzWaIMVgJp0wtGH9Cnzg2y9iZBCh0ZpydpjX81GrrJ6TV5fdZ2iqY/41dzXZNi7zUfNCrOEO/gyxb9WzA==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-darwin-x64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-freebsd-wasm32": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-freebsd-wasm32/-/sharp-freebsd-wasm32-0.35.6.tgz",
++      "integrity": "sha512-LJKJXPzEEodPm/sxojGM3Hyw+ZRLEyiGWb7kbFSKp45Myu5z6Nz8AtXvPxRPYLqrovf57fVx2vMJjp8QpyK1kw==",
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "freebsd"
++      ],
++      "dependencies": {
++        "@img/sharp-wasm32": "0.35.6"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-darwin-arm64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-darwin-arm64/-/sharp-libvips-darwin-arm64-1.3.5.tgz",
++      "integrity": "sha512-MJiGpG6czDeMzK6UdnrrCLYJEouGtLtsqiZZK8MOk0i+GPuKQ+lcpt7Hdi28h5Q0PLGpgTSm1AdWtAxSn6CD+A==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-darwin-x64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-darwin-x64/-/sharp-libvips-darwin-x64-1.3.5.tgz",
++      "integrity": "sha512-jFJxbGYWkY2heVwjNBMGq0C3p/iXO185mnTXXHmMsSU++/gUJRKRaeyEkNXAMq4/G5S+0wgI9cgJi6uPI+N1xw==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-arm": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-arm/-/sharp-libvips-linux-arm-1.3.5.tgz",
++      "integrity": "sha512-rxz62CIW3nu8nVQtjNzLsxU3I590vF3KyD5WIlGAxkFRAF8SRgCxuwJDxMUDFoRXDohHFuBO9l3KNOBY4FfPzQ==",
++      "cpu": [
++        "arm"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-arm64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-arm64/-/sharp-libvips-linux-arm64-1.3.5.tgz",
++      "integrity": "sha512-uobFASVW42cKPBb+Vzk/ISzq9POzJ2BurZFvZqamTctzBxcAHc8mOBg3m+kxywHoDaOFziZeTg6uCcMv3s3vkA==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-ppc64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-ppc64/-/sharp-libvips-linux-ppc64-1.3.5.tgz",
++      "integrity": "sha512-GGNQrxW1GlzSrAYU1s0e6Uf8w24xefGnqxdeC5nebMq/3vG5zhn1nejvUOEmCP97K2W8OnE3jkz+mJiYZonR9g==",
++      "cpu": [
++        "ppc64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-riscv64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-riscv64/-/sharp-libvips-linux-riscv64-1.3.5.tgz",
++      "integrity": "sha512-GPkVkpYZ0SUIntq4rVW5rdw9MDYCMHnRk4rk7jUb9kyBHaK4hZIyzaco5c4scbcOrihrx00ju2moYIVwaQb76g==",
++      "cpu": [
++        "riscv64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-s390x": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-s390x/-/sharp-libvips-linux-s390x-1.3.5.tgz",
++      "integrity": "sha512-euEyiYAiYzQsQaMiD2ozdHIhv6z7zpQAQ/+DF4U+rK+WX5O/HOtoUG4gzE9RDG3SnH14fjmb0doIETOmSXIXnQ==",
++      "cpu": [
++        "s390x"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linux-x64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linux-x64/-/sharp-libvips-linux-x64-1.3.5.tgz",
++      "integrity": "sha512-3VGDsRGFGVidz6AIeLWYxNlo6yZizVkEr0O3dgex6rsNHtCm6jgIj6bseSfOamn8Nq/Hcw6JZ9TxTT5ASjy+Sg==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linuxmusl-arm64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-arm64/-/sharp-libvips-linuxmusl-arm64-1.3.5.tgz",
++      "integrity": "sha512-9HL8D3phclHet2O7tYDc2iCvXWwK53K2Aq8vAhyRP0sGlaaPkNrjPSIHB0Zv70OV/k2XEOfM/R/TOQZf5YqTuA==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-libvips-linuxmusl-x64": {
++      "version": "1.3.5",
++      "resolved": "https://registry.npmjs.org/@img/sharp-libvips-linuxmusl-x64/-/sharp-libvips-linuxmusl-x64-1.3.5.tgz",
++      "integrity": "sha512-jqKulDPZucLJvnGhItA8h48eIiV8NbN5pPhYfv2KOYAA7JhuKSLIyrkhXcSoOpeTGpp6M9ALEPWR3WSD1lWTFg==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-linux-arm": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm/-/sharp-linux-arm-0.35.6.tgz",
++      "integrity": "sha512-Bt+upJ9wz8U77LRFAX+Js8m4YV77rSJzQaproiujWp+iuGixrb5K7fiB45r4z6Ggr2bNKtwOTAAYz/QwfLtGjw==",
++      "cpu": [
++        "arm"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-arm": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-arm64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-arm64/-/sharp-linux-arm64-0.35.6.tgz",
++      "integrity": "sha512-XcdFuf3VFqBnbe6GzK2HJVrm4qxZFjvVt7MUO3+kIY2vVVt92/6RgnFlyYPr2jIMMYh2L0u3y6Cu51W+vlDeXg==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-arm64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-ppc64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-ppc64/-/sharp-linux-ppc64-0.35.6.tgz",
++      "integrity": "sha512-kjOL3DyNNtMZp/yMMNjak5F0LrAB0tdkI23mq5vLBqKBbT/z4+Xm3BIt588j/1OIuj2/zT37B6HuuL65KLDUJQ==",
++      "cpu": [
++        "ppc64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-ppc64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-riscv64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-riscv64/-/sharp-linux-riscv64-0.35.6.tgz",
++      "integrity": "sha512-Py3xmzx9Kdfon125Y8mhUxty+8HT002EZvXpO/5ChlBUssL7/wTsdioqe90ssgcKUacBIY6XPWDCNy3ga3vO7g==",
++      "cpu": [
++        "riscv64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-riscv64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-s390x": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-s390x/-/sharp-linux-s390x-0.35.6.tgz",
++      "integrity": "sha512-zaUowlVkx7BNhLh4FwTiR3rPK24BzgdS31V2FBdYZPVPqCjevlWj+UyoEvAjUEsaVAIBBWvJ3ykExLgMAIz/rQ==",
++      "cpu": [
++        "s390x"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-s390x": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linux-x64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linux-x64/-/sharp-linux-x64-0.35.6.tgz",
++      "integrity": "sha512-z3/TzV7HWy04uyYKJwZPoUIbiKeFhDZCfDbnSs8QidcXNT+EIWm5TqveYCRqcpN3prdZsG4rp58ImdPZXmeKQQ==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linux-x64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linuxmusl-arm64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-arm64/-/sharp-linuxmusl-arm64-0.35.6.tgz",
++      "integrity": "sha512-1Zm1Fls7MArY5PYUDb9NXjm12oKCmhMoT0gd2u+gIzzXURtEe00Z7iBOYmgHmeSOk2vnQt1mQ73wvnRoWLT5Ag==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linuxmusl-arm64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-linuxmusl-x64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-linuxmusl-x64/-/sharp-linuxmusl-x64-0.35.6.tgz",
++      "integrity": "sha512-PW4giS1EckJ9xRssMaqByoapbipIlHqeisneFxzyMfe6DzWm7l0n7P/6pYXisNKVG0YCLpGi2O7SHlap0qn7Fg==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "os": [
++        "linux"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-libvips-linuxmusl-x64": "1.3.5"
++      }
++    },
++    "node_modules/@img/sharp-wasm32": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-wasm32/-/sharp-wasm32-0.35.6.tgz",
++      "integrity": "sha512-rHnklXQRJbyqcbSXK6mKSep9M9XM70xtiYQfwmlgzlWDgXutzvDXRL8Si2lYleuypW1VENqZoupsiKJEaS0kjg==",
++      "license": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
++      "optional": true,
++      "dependencies": {
++        "@emnapi/runtime": "^1.11.3"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-webcontainers-wasm32": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-webcontainers-wasm32/-/sharp-webcontainers-wasm32-0.35.6.tgz",
++      "integrity": "sha512-N7Bw58M1wpNGLdW7i0PQ79Mrp9btFePJEee68kD1ucxBcMbEwbQHGrzClqDZ1S7eNDK5LuSqs661VwW9LilAlA==",
++      "cpu": [
++        "wasm32"
++      ],
++      "license": "Apache-2.0",
++      "optional": true,
++      "dependencies": {
++        "@img/sharp-wasm32": "0.35.6"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-win32-arm64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-win32-arm64/-/sharp-win32-arm64-0.35.6.tgz",
++      "integrity": "sha512-KpzGhqW+gri4DQI2qWNSWFluXyX6Ads+9I+zAvfTzBJGPV77M8fx7pNSrt/U9LiYpgQwLFxINl0QpKckYD5h3A==",
++      "cpu": [
++        "arm64"
++      ],
++      "license": "Apache-2.0 AND LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-win32-ia32": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-win32-ia32/-/sharp-win32-ia32-0.35.6.tgz",
++      "integrity": "sha512-c/6yly6sQDY0C4f95WJ798K6pkzVETMrxCoWeaZAS7G/GKdQAgJXZZ410KhTle0xsmVYn1APJgiuSERRIgX4FQ==",
++      "cpu": [
++        "ia32"
++      ],
++      "license": "Apache-2.0 AND LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": "^20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
++    "node_modules/@img/sharp-win32-x64": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/@img/sharp-win32-x64/-/sharp-win32-x64-0.35.6.tgz",
++      "integrity": "sha512-EUgDbmorr4LYwGXHxhioVad3HkCu3kFVuuDzIQqEKrk6XwOCxXEIgqQchMdZpzfb1rnWLa/jDlC2ZLU5hz6zNQ==",
++      "cpu": [
++        "x64"
++      ],
++      "license": "Apache-2.0 AND LGPL-3.0-or-later",
++      "optional": true,
++      "os": [
++        "win32"
++      ],
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      }
++    },
+     "node_modules/@inquirer/ansi": {
+       "version": "1.0.2",
+       "resolved": "https://registry.npmjs.org/@inquirer/ansi/-/ansi-1.0.2.tgz",
+@@ -3549,6 +4060,15 @@
+         "npm": "1.2.8000 || >= 1.4.16"
+       }
+     },
++    "node_modules/detect-libc": {
++      "version": "2.1.2",
++      "resolved": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
++      "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==",
++      "license": "Apache-2.0",
++      "engines": {
++        "node": ">=8"
++      }
++    },
+     "node_modules/diff": {
+       "version": "4.0.4",
+       "resolved": "https://registry.npmjs.org/diff/-/diff-4.0.4.tgz",
+@@ -4457,6 +4977,7 @@
+       "version": "2.3.3",
+       "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
+       "integrity": "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==",
++      "dev": true,
+       "hasInstallScript": true,
+       "license": "MIT",
+       "optional": true,
+@@ -6379,9 +6900,9 @@
+       "license": "Apache-2.0"
+     },
+     "node_modules/semver": {
+-      "version": "7.8.5",
+-      "resolved": "https://registry.npmjs.org/semver/-/semver-7.8.5.tgz",
+-      "integrity": "sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==",
++      "version": "7.8.6",
++      "resolved": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz",
++      "integrity": "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==",
+       "license": "ISC",
+       "bin": {
+         "semver": "bin/semver.js"
+@@ -6447,6 +6968,55 @@
+       "integrity": "sha512-E5LDX7Wrp85Kil5bhZv46j8jOeboKq5JMmYM3gVGdGH8xFpPWXUMsNrlODCrkoxMEeNi/XZIwuRvY4XNwYMJpw==",
+       "license": "ISC"
+     },
++    "node_modules/sharp": {
++      "version": "0.35.6",
++      "resolved": "https://registry.npmjs.org/sharp/-/sharp-0.35.6.tgz",
++      "integrity": "sha512-6MTx2/BiKtKIqmYG49Rovjaw9pSk/CM8w4Dy6gMCPFKw+ZpK/icwIJQnEGlkIzCR+HS4arUBzxNM6sE9CgNyeA==",
++      "license": "Apache-2.0",
++      "dependencies": {
++        "@img/colour": "^1.1.0",
++        "detect-libc": "^2.1.2",
++        "semver": "^7.8.6"
++      },
++      "engines": {
++        "node": ">=20.9.0"
++      },
++      "funding": {
++        "url": "https://opencollective.com/libvips"
++      },
++      "optionalDependencies": {
++        "@img/sharp-darwin-arm64": "0.35.6",
++        "@img/sharp-darwin-x64": "0.35.6",
++        "@img/sharp-freebsd-wasm32": "0.35.6",
++        "@img/sharp-libvips-darwin-arm64": "1.3.5",
++        "@img/sharp-libvips-darwin-x64": "1.3.5",
++        "@img/sharp-libvips-linux-arm": "1.3.5",
++        "@img/sharp-libvips-linux-arm64": "1.3.5",
++        "@img/sharp-libvips-linux-ppc64": "1.3.5",
++        "@img/sharp-libvips-linux-riscv64": "1.3.5",
++        "@img/sharp-libvips-linux-s390x": "1.3.5",
++        "@img/sharp-libvips-linux-x64": "1.3.5",
++        "@img/sharp-libvips-linuxmusl-arm64": "1.3.5",
++        "@img/sharp-libvips-linuxmusl-x64": "1.3.5",
++        "@img/sharp-linux-arm": "0.35.6",
++        "@img/sharp-linux-arm64": "0.35.6",
++        "@img/sharp-linux-ppc64": "0.35.6",
++        "@img/sharp-linux-riscv64": "0.35.6",
++        "@img/sharp-linux-s390x": "0.35.6",
++        "@img/sharp-linux-x64": "0.35.6",
++        "@img/sharp-linuxmusl-arm64": "0.35.6",
++        "@img/sharp-linuxmusl-x64": "0.35.6",
++        "@img/sharp-webcontainers-wasm32": "0.35.6",
++        "@img/sharp-win32-arm64": "0.35.6",
++        "@img/sharp-win32-ia32": "0.35.6",
++        "@img/sharp-win32-x64": "0.35.6"
++      },
++      "peerDependenciesMeta": {
++        "@types/node": {
++          "optional": true
++        }
++      }
++    },
+     "node_modules/shebang-command": {
+       "version": "2.0.0",
+       "resolved": "https://registry.npmjs.org/shebang-command/-/shebang-command-2.0.0.tgz",
+diff --git a/backend/package.json b/backend/package.json
+index e4af97b..4edbedd 100644
+--- a/backend/package.json
++++ b/backend/package.json
+@@ -42,6 +42,7 @@
+     "qrcode": "^1.5.4",
+     "reflect-metadata": "^0.2.2",
+     "rxjs": "^7.8.1",
++    "sharp": "^0.35.6",
+     "socket.io": "^4.7.5",
+     "stripe": "^17.3.1"
+   },
+diff --git a/backend/src/analytics/analytics.module.ts b/backend/src/analytics/analytics.module.ts
+index 792a6f1..158a924 100644
+--- a/backend/src/analytics/analytics.module.ts
++++ b/backend/src/analytics/analytics.module.ts
+@@ -1,9 +1,10 @@
+ import {Module} from '@nestjs/common';
+ import {AnalyticsService} from './analytics.service';
+ import {AnalyticsController} from './analytics.controller';
++import {PublicWaitController} from './public-wait.controller';
+ 
+ @Module({
+-    controllers: [AnalyticsController],
++    controllers: [AnalyticsController, PublicWaitController],
+     providers: [AnalyticsService],
+ })
+ export class AnalyticsModule {
+diff --git a/backend/src/analytics/public-wait.controller.ts b/backend/src/analytics/public-wait.controller.ts
+new file mode 100644
+index 0000000..d0feb32
+--- /dev/null
++++ b/backend/src/analytics/public-wait.controller.ts
+@@ -0,0 +1,52 @@
++import {Controller, Get, Inject, NotFoundException, Param} from '@nestjs/common';
++import {CACHE_MANAGER} from '@nestjs/cache-manager';
++import type {Cache} from 'cache-manager';
++import {Throttle} from '@nestjs/throttler';
++import {Public} from '../auth/public.decorator';
++import {PrismaService} from '../prisma/prisma.service';
++
++const WINDOW_MS = 3 * 60 * 60_000;
++const MAX_SAMPLES = 50;
++const MIN_SAMPLES = 3;
++
++/** Typical wait shown on the guest's order-tracking page: the average time
++ * from RECEIVED to READY over the venue's most recent tickets (last 3 hours,
++ * at most 50). Reflects tonight's kitchen, not a long-run average, and is
++ * hidden (null) until there are a few tickets to go on. Cached per venue for
++ * a minute because every guest's tracking page asks for it. */
++@Controller('public/venues')
++export class PublicWaitController {
++    constructor(
++        private readonly prisma: PrismaService,
++        @Inject(CACHE_MANAGER) private readonly cache: Cache,
++    ) {}
++
++    @Throttle({default: {limit: 120, ttl: 60_000}})
++    @Public()
++    @Get(':venueSlug/estimated-wait')
++    async estimatedWait(@Param('venueSlug') venueSlug: string): Promise<{avgMinutes: number | null}> {
++        const venue = await this.prisma.venue.findUnique({where: {slug: venueSlug}, select: {id: true}});
++        if (!venue) throw new NotFoundException('Venue not found');
++        const key = `estimated-wait:${venue.id}`;
++        const cached = await this.cache.get<{avgMinutes: number | null}>(key);
++        if (cached) return cached;
++
++        const since = new Date(Date.now() - WINDOW_MS);
++        const events = await this.prisma.withVenueScope(venue.id, tx => tx.orderStatusEvent.findMany({
++            where: {status: 'READY', changedAt: {gte: since}, order: {venueId: venue.id}},
++            orderBy: {changedAt: 'desc'},
++            take: MAX_SAMPLES,
++            select: {changedAt: true, order: {select: {statusEvents: {where: {status: 'RECEIVED'}, select: {changedAt: true}, take: 1}}}},
++        }));
++        const minutes = events.flatMap(ready => {
++            const received = ready.order.statusEvents[0];
++            const value = received ? (ready.changedAt.getTime() - received.changedAt.getTime()) / 60_000 : -1;
++            return value >= 0 ? [value] : [];
++        });
++        const result = {
++            avgMinutes: minutes.length >= MIN_SAMPLES ? Math.round(minutes.reduce((a, b) => a + b, 0) / minutes.length) : null,
++        };
++        await this.cache.set(key, result, 60_000);
++        return result;
++    }
++}
+diff --git a/backend/src/app.module.ts b/backend/src/app.module.ts
+index 1ceefdc..eb04709 100644
+--- a/backend/src/app.module.ts
++++ b/backend/src/app.module.ts
+@@ -17,14 +17,22 @@ import {TableRequestsModule} from './table-requests/table-requests.module';
+ import {BillingModule} from './billing/billing.module';
+ import {TableCartModule} from "./table-cart/table-cart.module";
+ import {TableAssignmentsModule} from "./table-assignments/table-assignments.module";
++import type {Request} from 'express';
++import {clientIp, throttleTracker} from './common/throttle-tracker';
+ 
+ @Module({
+     imports: [
+         ConfigModule.forRoot({isGlobal: true}),
+-        // Global default: 60 requests/minute per IP across the whole API.
+-        // Specific endpoints (see OrdersController.placeOrder) override this
+-        // with a tighter limit where abuse risk is higher.
+-        ThrottlerModule.forRoot([{ttl: 60_000, limit: 60}]),
++        // "default": 60 requests/minute per caller (see throttleTracker: staff
++        // per sign-in, guests per table and IP, printer per credential).
++        // Routes override it with @Throttle({default: ...}) where abuse risk
++        // is higher (PIN login, orders) or polling needs more room.
++        // "ip": an overall ceiling per IP that routes never override, so
++        // made-up tokens can't be used to escape the per-caller limit.
++        ThrottlerModule.forRoot([
++            {name: 'default', ttl: 60_000, limit: 60, getTracker: (req) => throttleTracker(req as Request)},
++            {name: 'ip', ttl: 60_000, limit: 1_200, getTracker: (req) => 'ip:' + clientIp(req as Request)},
++        ]),
+         CacheModule.register({isGlobal: true}),
+         PrismaModule,
+         AuthModule,
+diff --git a/backend/src/auth/supabase-jwt.strategy.ts b/backend/src/auth/supabase-jwt.strategy.ts
+index 9735866..d5f84d6 100644
+--- a/backend/src/auth/supabase-jwt.strategy.ts
++++ b/backend/src/auth/supabase-jwt.strategy.ts
+@@ -5,6 +5,10 @@ import {ConfigService} from '@nestjs/config';
+ import {passportJwtSecret} from 'jwks-rsa';
+ import {PrismaService} from '../prisma/prisma.service';
+ 
++const SYNC_TTL_MS = 10 * 60_000;
++const SYNC_CACHE_LIMIT = 10_000;
++const recentlySynced = new Map<string, {email: string; until: number}>();
++
+ export interface SupabaseJwtPayload {
+     sub: string;
+     email: string;
+@@ -48,11 +52,18 @@ export class SupabaseJwtStrategy extends PassportStrategy(Strategy, 'supabase-jw
+     }
+ 
+     async validate(payload: SupabaseJwtPayload): Promise<AuthenticatedUser> {
+-        await this.prisma.user.upsert({
+-            where: {id: payload.sub},
+-            update: {email: payload.email},
+-            create: {id: payload.sub, email: payload.email},
+-        });
++        // Keep our User row in step with Supabase, but write only when this
++        // process hasn't recently confirmed the same id and email, instead of
++        // on every request.
++        if (recentlySynced.get(payload.sub)?.email !== payload.email || Date.now() > (recentlySynced.get(payload.sub)?.until ?? 0)) {
++            await this.prisma.user.upsert({
++                where: {id: payload.sub},
++                update: {email: payload.email},
++                create: {id: payload.sub, email: payload.email},
++            });
++            if (recentlySynced.size >= SYNC_CACHE_LIMIT) recentlySynced.delete(recentlySynced.keys().next().value!);
++            recentlySynced.set(payload.sub, {email: payload.email, until: Date.now() + SYNC_TTL_MS});
++        }
+         return {id: payload.sub, email: payload.email};
+     }
+ }
+\ No newline at end of file
+diff --git a/backend/src/billing/biling.service.ts b/backend/src/billing/biling.service.ts
+index c9be0b8..47b5a18 100644
+--- a/backend/src/billing/biling.service.ts
++++ b/backend/src/billing/biling.service.ts
+@@ -2,6 +2,7 @@ import {BadRequestException, Injectable, RawBodyRequest} from '@nestjs/common';
+ import {ConfigService} from '@nestjs/config';
+ import {Request} from 'express';
+ import Stripe from 'stripe';
++import {requiredAppUrl} from '../common/app-urls';
+ import {PrismaService} from '../prisma/prisma.service';
+ 
+ const PLAN_LIMITS = {
+@@ -28,7 +29,7 @@ export class BillingService {
+ 
+     async createCheckoutSession(venueId: string, plan: 'PRO' | 'BUSINESS', userEmail: string, operation: string) {
+         const venue = await this.prisma.venue.findUniqueOrThrow({where: {id: venueId}});
+-        const frontendUrl = this.config.get('PUBLIC_APP_URL') ?? 'http://localhost:3000';
++        const frontendUrl = requiredAppUrl('PUBLIC_APP_URL', key => this.config.get<string>(key));
+ 
+         const session = await this.stripe.checkout.sessions.create({
+             mode: 'subscription',
+@@ -51,7 +52,7 @@ export class BillingService {
+         if (!venue.stripeCustomerId) {
+             throw new BadRequestException('No billing account yet — upgrade first.');
+         }
+-        const frontendUrl = this.config.get('PUBLIC_APP_URL') ?? 'http://localhost:3000';
++        const frontendUrl = requiredAppUrl('PUBLIC_APP_URL', key => this.config.get<string>(key));
+         const session = await this.stripe.billingPortal.sessions.create({
+             customer: venue.stripeCustomerId,
+             return_url: `${frontendUrl}/admin/${venueId}/settings`,
+diff --git a/backend/src/common/app-urls.ts b/backend/src/common/app-urls.ts
+new file mode 100644
+index 0000000..6430983
+--- /dev/null
++++ b/backend/src/common/app-urls.ts
+@@ -0,0 +1,14 @@
++const DEV_URL = 'http://localhost:3000';
++
++/** Reads a URL setting. Outside production it falls back to the local
++ * frontend; in production a missing value stops the app at start-up instead
++ * of quietly printing localhost into QR codes, invite emails and Stripe
++ * return links. */
++export function requiredAppUrl(name: 'PUBLIC_APP_URL' | 'FRONTEND_URL', read: (key: string) => string | undefined = (key) => process.env[key]): string {
++    const value = read(name)?.trim();
++    if (value) return value.replace(/\/+$/, '');
++    if (process.env.NODE_ENV === 'production') {
++        throw new Error(`${name} must be set in production.`);
++    }
++    return DEV_URL;
++}
+diff --git a/backend/src/common/table-session.decorator.ts b/backend/src/common/table-session.decorator.ts
+new file mode 100644
+index 0000000..ffb1167
+--- /dev/null
++++ b/backend/src/common/table-session.decorator.ts
+@@ -0,0 +1,18 @@
++import {createParamDecorator, ExecutionContext} from '@nestjs/common';
++import type {Request} from 'express';
++
++/**
++ * The guest's visit token. Sent in the `X-Table-Session` header so it never
++ * appears in URLs, where proxies, hosting logs and error trackers record it.
++ *
++ * The `?session=` query parameter is still read as a fallback so guests whose
++ * browser has the previous frontend build keep working during a deploy.
++ * Remove the fallback once that build is gone.
++ */
++export const TableSession = createParamDecorator((_data: unknown, ctx: ExecutionContext): string | undefined => {
++    const req = ctx.switchToHttp().getRequest<Request>();
++    const header = req.headers['x-table-session'];
++    if (typeof header === 'string' && header) return header;
++    const legacy = req.query?.session;
++    return typeof legacy === 'string' && legacy && legacy !== 'null' ? legacy : undefined;
++});
+diff --git a/backend/src/common/throttle-tracker.ts b/backend/src/common/throttle-tracker.ts
+new file mode 100644
+index 0000000..0de83a1
+--- /dev/null
++++ b/backend/src/common/throttle-tracker.ts
+@@ -0,0 +1,42 @@
++import {createHash} from 'node:crypto';
++import type {Request} from 'express';
++
++const short = (value: string) => createHash('sha256').update(value).digest('hex').slice(0, 32);
++
++function header(req: Request, name: string): string | undefined {
++    const value = req.headers[name];
++    return typeof value === 'string' && value ? value : undefined;
++}
++
++/** The address the request came from. Correct only when `trust proxy` is set
++ * to the real number of proxy hops (see TRUST_PROXY_HOPS in main.ts). */
++export function clientIp(req: Request): string {
++    return req.ip ?? req.socket?.remoteAddress ?? 'unknown';
++}
++
++/**
++ * Who a request counts against for rate limiting.
++ *
++ * A restaurant's guests, staff and printer usually share one public IP (the
++ * venue Wi-Fi), so limiting by IP alone makes a busy dining room throttle
++ * itself. Instead:
++ * - signed-in staff count per sign-in token,
++ * - the printer agent counts per printer credential,
++ * - guests count per (IP, table token), so one table can't use up another's
++ *   allowance,
++ * - anything else counts per IP.
++ * The separate "ip" throttler in AppModule still caps each IP overall, so
++ * rotating made-up tokens doesn't remove the limit.
++ */
++export function throttleTracker(req: Request): string {
++    const auth = header(req, 'authorization');
++    if (auth?.startsWith('Bearer ')) return 'user:' + short(auth.slice(7));
++    const printer = header(req, 'x-printer-token');
++    if (printer) return 'printer:' + short(printer);
++    const params = (req.params ?? {}) as Record<string, unknown>;
++    const body = (req.body ?? {}) as Record<string, unknown>;
++    const query = (req.query ?? {}) as Record<string, unknown>;
++    const table = [params.token, body.tableToken, query.table].find((v): v is string => typeof v === 'string' && v.length > 0);
++    const ip = clientIp(req);
++    return table ? `table:${ip}:${short(table)}` : 'ip:' + ip;
++}
+diff --git a/backend/src/main.ts b/backend/src/main.ts
+index acca5f2..f3f48c5 100644
+--- a/backend/src/main.ts
++++ b/backend/src/main.ts
+@@ -1,8 +1,11 @@
+ import {NestFactory} from '@nestjs/core';
++import {Logger} from '@nestjs/common';
++import type {NestExpressApplication} from '@nestjs/platform-express';
+ import {ValidationPipe} from '@nestjs/common';
+ import helmet from 'helmet';
+ import compression from 'compression';
+ import {AppModule} from './app.module';
++import {requiredAppUrl} from './common/app-urls';
+ import * as Sentry from '@sentry/nestjs';
+ 
+ if (process.env.SENTRY_DSN) {
+@@ -10,13 +13,29 @@ if (process.env.SENTRY_DSN) {
+ }
+ 
+ async function bootstrap() {
+-    const app = await NestFactory.create(AppModule, {rawBody: true}); // rawBody needed for Stripe webhook signature verification
++    const app = await NestFactory.create<NestExpressApplication>(AppModule, {rawBody: true}); // rawBody needed for Stripe webhook signature verification
++    const logger = new Logger('Bootstrap');
++
++    // Behind a hosting proxy (Railway, Render, a load balancer) the socket
++    // address is the proxy's, so rate limits and the PIN lockout would treat
++    // every visitor as one. Set TRUST_PROXY_HOPS to the number of proxies in
++    // front of the API (1 on Railway). Leave it unset only when clients
++    // connect directly: trusting X-Forwarded-For without a proxy lets anyone
++    // pick their own IP.
++    const hops = process.env.TRUST_PROXY_HOPS;
++    if (hops !== undefined && hops !== '') {
++        const count = Number(hops);
++        if (!Number.isInteger(count) || count < 0) throw new Error('TRUST_PROXY_HOPS must be a whole number.');
++        app.set('trust proxy', count);
++    } else if (process.env.NODE_ENV === 'production') {
++        logger.warn('TRUST_PROXY_HOPS is not set. If the API runs behind a proxy, every client shares one rate-limit bucket.');
++    }
+ 
+     app.use(helmet());
+     app.use(compression());
+ 
+     app.enableCors({
+-        origin: process.env.FRONTEND_URL ?? 'http://localhost:3000',
++        origin: requiredAppUrl('FRONTEND_URL'),
+         credentials: true,
+     });
+ 
+@@ -30,8 +49,7 @@ async function bootstrap() {
+ 
+     const port = process.env.PORT ?? 4000;
+     await app.listen(port);
+-    // eslint-disable-next-line no-console
+-    console.log(`QR SaaS backend listening on :${port}`);
++    logger.log(`DineFlow API listening on :${port}`);
+ }
+ 
+ bootstrap();
+\ No newline at end of file
+diff --git a/backend/src/menu/menu-languages.ts b/backend/src/menu/menu-languages.ts
+new file mode 100644
+index 0000000..566d4b7
+--- /dev/null
++++ b/backend/src/menu/menu-languages.ts
+@@ -0,0 +1,13 @@
++/** Language codes a venue can offer its menu in. Keep in step with
++ * frontend/lib/languages.ts. */
++export const MENU_LANGUAGES = ['en', 'al', 'mk', 'es', 'fr', 'de', 'it', 'pt', 'zh', 'ja', 'ar', 'ru', 'tr'] as const;
++export type MenuLanguage = (typeof MENU_LANGUAGES)[number];
++
++/** Returns the code when it is one we know, otherwise undefined. Anything a
++ * client sends in ?lang= goes through here before it reaches a cache key, so
++ * made-up values can't create unbounded cache entries. */
++export function menuLanguage(value: unknown): MenuLanguage | undefined {
++    if (typeof value !== 'string') return undefined;
++    const code = value.trim().toLowerCase();
++    return (MENU_LANGUAGES as readonly string[]).includes(code) ? code as MenuLanguage : undefined;
++}
+diff --git a/backend/src/menu/menu.controller.ts b/backend/src/menu/menu.controller.ts
+index 89f7bb1..fc135c9 100644
+--- a/backend/src/menu/menu.controller.ts
++++ b/backend/src/menu/menu.controller.ts
+@@ -1,3 +1,4 @@
++import {Throttle} from '@nestjs/throttler';
+ import {Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
+ import {MenuService} from './menu.service';
+ import {CreateCategoryDto, UpdateCategoryDto} from './dto/category.dto';
+@@ -8,10 +9,17 @@ import {Roles} from '../common/roles.decorator';
+ import {CurrentVenue} from '../common/current-user.decorator';
+ import {Public} from '../auth/public.decorator';
+ import {VenueRole} from '@prisma/client';
++import {IsBoolean} from 'class-validator';
++
++// Every route here requires OWNER or MANAGER through the class-level @Roles
++// (section 3: staff/kitchen "cannot edit menu/tables"), including the GET
++// routes. The one exception is availability, which overrides the roles below.
++// Floor staff read the menu through the public menu endpoint instead.
++class SetAvailabilityDto {
++    @IsBoolean()
++    isAvailable!: boolean;
++}
+ 
+-// All management routes require OWNER or MANAGER (section 3: staff/kitchen
+-// "cannot edit menu/tables"). Read is available to any member implicitly
+-// via VenueScopeGuard's membership check with no @Roles() on GET routes.
+ @Controller('venues/:venueId/menu')
+ @UseGuards(VenueScopeGuard)
+ @Roles(VenueRole.OWNER, VenueRole.MANAGER)
+@@ -79,9 +87,9 @@ export class MenuController {
+     setAvailability(
+         @CurrentVenue() scope: { venueId: string },
+         @Param('itemId') itemId: string,
+-        @Body('isAvailable') isAvailable: boolean,
++        @Body() dto: SetAvailabilityDto,
+     ) {
+-        return this.menuService.setAvailability(scope.venueId, itemId, isAvailable);
++        return this.menuService.setAvailability(scope.venueId, itemId, dto.isAvailable);
+     }
+ 
+     @Delete('items/:itemId')
+@@ -121,6 +129,9 @@ export class PublicMenuController {
+     constructor(private readonly menuService: MenuService) {
+     }
+ 
++    // Every guest in the room loads this, often from the venue's one Wi-Fi IP.
++    // Responses are cached for 15s, so a higher limit is cheap.
++    @Throttle({default: {limit: 300, ttl: 60_000}})
+     @Public()
+     @Get(':venueSlug')
+     getPublicMenu(@Param('venueSlug') venueSlug: string, @Query('lang') lang?: string) {
+diff --git a/backend/src/menu/menu.service.ts b/backend/src/menu/menu.service.ts
+index 735899c..67dfd79 100644
+--- a/backend/src/menu/menu.service.ts
++++ b/backend/src/menu/menu.service.ts
+@@ -9,6 +9,8 @@ import {CreateTagDto} from './dto/tag.dto';
+ import {CACHE_MANAGER} from '@nestjs/cache-manager';
+ import {Cache} from 'cache-manager';
+ 
++import {MENU_LANGUAGES, menuLanguage} from './menu-languages';
++
+ const ITEM_INCLUDE = {
+     tags: {include: {tag: true}},
+     modifierGroups: {include: {options: true}, orderBy: {displayOrder: 'asc' as const}},
+@@ -289,7 +291,8 @@ export class MenuService {
+      * one venue's data by construction (only that venue's categories/items
+      * are ever queried), and only ever returns available items' visibility
+      * flag as-is so the frontend can grey out unavailable items. */
+-    async getPublicMenu(venueSlug: string, lang?: string) {
++    async getPublicMenu(venueSlug: string, requestedLang?: string) {
++        const lang = menuLanguage(requestedLang);
+         const cacheKey = `public-menu:${venueSlug}:${lang ?? 'default'}`;
+         const cached = await this.cache.get(cacheKey);
+         if (cached) return cached;
+@@ -313,10 +316,11 @@ export class MenuService {
+             return {venue, categories, orderCountByItem, totalOrdersToday};
+         });
+ 
++        const translateTo = lang && venue.supportedLanguages.includes(lang) ? lang : undefined;
+         for (const category of result.categories) {
+-            this.applyTranslation(category, lang);
++            this.applyTranslation(category, translateTo);
+             for (const item of category.items as any[]) {
+-                this.applyTranslation(item, lang);
++                this.applyTranslation(item, translateTo);
+                 item.isAvailable = item.isAvailable && !item.takeawayOnly && availableAt(item.availableFrom, item.availableTo, venue.timezone);
+                 item.isRecommended = item.isChefRecommendation;
+                 item.orderCountToday = result.orderCountByItem.get(item.id) ?? 0;
+@@ -340,11 +344,10 @@ export class MenuService {
+ 
+         if (!venue) return;
+ 
+-        await this.cache.del(`public-menu:${venue.slug}:default`);
+-
+-        for (const lang of venue.supportedLanguages) {
+-            await this.cache.del(`public-menu:${venue.slug}:${lang}`);
+-        }
++        // Every key getPublicMenu can create for this slug: the default plus
++        // each known language code (not only the venue's own, since a guest
++        // may ask for any known code and get the default text under it).
++        await Promise.all(['default', ...MENU_LANGUAGES].map(code => this.cache.del(`public-menu:${venue.slug}:${code}`)));
+     }
+ 
+     /** Overlays a translated name/description onto the object if the venue
+@@ -353,7 +356,9 @@ export class MenuService {
+      * translation is missing for one item. */
+     private applyTranslation(entity: any, lang?: string) {
+         if (!lang || !entity.translations) return;
+-        const t = (entity.translations as Record<string, { name?: string; description?: string }>)[lang];
++        const translations = entity.translations as Record<string, { name?: string; description?: string }>;
++        if (!Object.prototype.hasOwnProperty.call(translations, lang)) return;
++        const t = translations[lang];
+         if (t?.name) entity.name = t.name;
+         if (t?.description) entity.description = t.description;
+     }
+diff --git a/backend/src/orders/orders.controller.ts b/backend/src/orders/orders.controller.ts
+index de59c4d..bcd9c45 100644
+--- a/backend/src/orders/orders.controller.ts
++++ b/backend/src/orders/orders.controller.ts
+@@ -1,3 +1,4 @@
++import {TableSession} from '../common/table-session.decorator';
+ import {Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
+ import {OrdersService} from './orders.service';
+ import {PlaceOrderDto} from './dto/place-order.dto';
+@@ -21,6 +22,10 @@ class AdvanceStatusDto {
+     expectedVersion!: number;
+ }
+ 
++class FireCourseDto {
++    @IsInt() @Min(1) courseNumber!: number;
++}
++
+ class CompleteItemDto {
+     @IsBoolean() done!: boolean;
+     @IsInt() @Min(0) expectedVersion!: number;
+@@ -40,15 +45,17 @@ export class OrdersController {
+         return this.ordersService.placeOrder(dto);
+     }
+ 
++    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
+     @Public()
+     @Get('public/tables/:token/checkouts/:key')
+-    receipt(@Param('token') token: string, @Param('key') key: string, @Headers('x-table-session') session: string) {
++    receipt(@Param('token') token: string, @Param('key') key: string, @TableSession() session: string) {
+         return this.ordersService.checkoutReceipt(token, key, session);
+     }
+ 
++    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
+     @Public()
+     @Get('public/orders/:orderId')
+-    trackOrder(@Param('orderId') orderId: string, @Query('table') tableToken: string, @Headers('x-table-session') session: string) {
++    trackOrder(@Param('orderId') orderId: string, @Query('table') tableToken: string, @TableSession() session: string) {
+         return this.ordersService.getForCustomer(orderId, tableToken, session);
+     }
+ 
+@@ -96,9 +103,10 @@ export class OrdersController {
+         return this.ordersService.submitFeedback(orderId, dto);
+     }
+ 
++    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
+     @Public()
+     @Get('public/tables/:token/tab')
+-    getTableTab(@Param('token') token: string, @Query('session') session: string) {
++    getTableTab(@Param('token') token: string, @TableSession() session: string) {
+         return this.ordersService.getTableTab(token, session);
+     }
+ 
+@@ -108,16 +116,17 @@ export class OrdersController {
+         return this.ordersService.getOneForVenue(scope.venueId, orderId);
+     }
+ 
++    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
+     @Public()
+     @Get('public/tables/:token/itemized-bill')
+-    getItemizedBill(@Param('token') token: string, @Query('session') session: string) {
++    getItemizedBill(@Param('token') token: string, @TableSession() session: string) {
+         return this.ordersService.getItemizedBill(token, session);
+     }
+ 
+     @Patch('venues/:venueId/orders/:orderId/fire-course')
+     @UseGuards(VenueScopeGuard)
+-    fireCourse(@CurrentVenue() scope: { venueId: string; role: string }, @CurrentUser() user: AuthenticatedUser, @Param('orderId') orderId: string, @Body('courseNumber') courseNumber: number) {
+-        return this.ordersService.fireCourse(scope.venueId, orderId, courseNumber, user.id, scope.role);
++    fireCourse(@CurrentVenue() scope: { venueId: string; role: string }, @CurrentUser() user: AuthenticatedUser, @Param('orderId') orderId: string, @Body() dto: FireCourseDto) {
++        return this.ordersService.fireCourse(scope.venueId, orderId, dto.courseNumber, user.id, scope.role);
+     }
+ 
+     @Post('venues/:venueId/orders')
+diff --git a/backend/src/orders/orders.gateway.ts b/backend/src/orders/orders.gateway.ts
+index ba6ff80..65d1646 100644
+--- a/backend/src/orders/orders.gateway.ts
++++ b/backend/src/orders/orders.gateway.ts
+@@ -10,6 +10,7 @@ import {Logger} from '@nestjs/common';
+ import {ConfigService} from '@nestjs/config';
+ import {PrismaService} from '../prisma/prisma.service';
+ import {verifySupabaseJwt} from '../auth/verify-supabase-jwt';
++import {requiredAppUrl} from '../common/app-urls';
+ 
+ /**
+  * Real-time feed for staff dashboards (section 10/11). Rooms:
+@@ -32,7 +33,7 @@ import {verifySupabaseJwt} from '../auth/verify-supabase-jwt';
+  * client-supplied venueId.
+  */
+ @WebSocketGateway({
+-    cors: {origin: process.env.FRONTEND_URL ?? 'http://localhost:3000'},
++    cors: {origin: requiredAppUrl('FRONTEND_URL')},
+ })
+ export class OrdersGateway implements OnGatewayConnection, OnGatewayDisconnect {
+     @WebSocketServer() server!: Server;
+diff --git a/backend/src/orders/orders.service.ts b/backend/src/orders/orders.service.ts
+index 5ba2a3e..088904a 100644
+--- a/backend/src/orders/orders.service.ts
++++ b/backend/src/orders/orders.service.ts
+@@ -116,7 +116,7 @@ export class OrdersService {
+     async checkoutReceipt(token: string, checkoutKey: string, sessionToken: string) {
+         const table = await this.tablesService.resolveByToken(token);
+         return this.prisma.withVenueScope(table.venueId, async tx => {
+-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
++            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, sessionToken);
+             const order = await tx.order.findFirst({where: {sessionId: visit.id, checkoutKey, placedByUserId: null}, select: {id: true}});
+             if (!order) throw new NotFoundException('No ticket was placed for this checkout.');
+             return order;
+@@ -127,7 +127,7 @@ export class OrdersService {
+     async getForCustomer(orderId: string, tableToken: string, sessionToken: string) {
+         const table = await this.tablesService.resolveByToken(tableToken);
+         return this.prisma.withVenueScope(table.venueId, async tx => {
+-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
++            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, sessionToken);
+             const receipt = await tx.order.findFirst({where: {id: orderId, sessionId: visit.id, venueId: table.venueId}, select: {
+                 id: true, status: true, dailyNumber: true, totalCents: true, currency: true, customerName: true,
+                 items: {select: {id: true, quantity: true, lineTotalCents: true, note: true, itemName: true, menuItem: {select: {name: true}}}},
+@@ -160,7 +160,9 @@ export class OrdersService {
+                     },
+                 },
+                 orderBy: [{createdAt: 'asc'}, {id: 'asc'}],
+-                take: take === undefined ? undefined : Math.max(1, Math.min(take, 200)),
++                // Open tickets only, oldest first. Capped so tickets left open
++                // for days can't make every dashboard refresh unbounded.
++                take: Math.max(1, Math.min(take ?? 200, 200)),
+                 skip,
+             }),
+         );
+@@ -291,7 +293,7 @@ export class OrdersService {
+     async submitFeedback(orderId: string, dto: SubmitFeedbackDto) {
+         const table = await this.tablesService.resolveByToken(dto.tableToken);
+         return this.prisma.withVenueScope(table.venueId, async tx => {
+-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, dto.sessionToken);
++            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, dto.sessionToken);
+             const order = await tx.order.findFirst({where: {id: orderId, sessionId: visit.id, venueId: table.venueId}, select: {status: true}});
+             if (!order) throw new NotFoundException('Order not found.');
+             if (order.status !== OrderStatus.SERVED) throw new BadRequestException('You can rate your order once it has been served.');
+@@ -309,7 +311,7 @@ export class OrdersService {
+     async getTableTab(tableToken: string, sessionToken: string) {
+         const table = await this.tablesService.resolveByToken(tableToken);
+         return this.prisma.withVenueScope(table.venueId, async (tx) => {
+-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
++            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, sessionToken);
+             const orders = await tx.order.findMany({
+                 where: {
+                     venueId: table.venueId,
+diff --git a/backend/src/printer/printer.controller.ts b/backend/src/printer/printer.controller.ts
+index 2880bb4..d719a8d 100644
+--- a/backend/src/printer/printer.controller.ts
++++ b/backend/src/printer/printer.controller.ts
+@@ -1,3 +1,4 @@
++import {Throttle} from '@nestjs/throttler';
+ import {Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Post, UseGuards} from '@nestjs/common';
+ import {VenueRole} from '@prisma/client';
+ import {IsIn} from 'class-validator';
+@@ -35,10 +36,12 @@ export class PrinterController {
+         return this.printer.retry(venue.venueId, id);
+     }
+ 
++    @Throttle({default: {limit: 120, ttl: 60_000}}) // per printer credential
+     @Public()
+     @Post('printer-agent/claim')
+     async claim(@Headers('x-printer-token') token: string) { return {job: await this.printer.claim(token)}; }
+ 
++    @Throttle({default: {limit: 120, ttl: 60_000}})
+     @Public()
+     @Post('printer-agent/jobs/:id/result')
+     complete(@Headers('x-printer-token') token: string, @Param('id', ParseUUIDPipe) id: string, @Body() body: PrintResult) {
+diff --git a/backend/src/staff/dto/invite-staff.dto.ts b/backend/src/staff/dto/invite-staff.dto.ts
+index f366145..ca1104c 100644
+--- a/backend/src/staff/dto/invite-staff.dto.ts
++++ b/backend/src/staff/dto/invite-staff.dto.ts
+@@ -1,5 +1,6 @@
+ import {IsEmail, IsEnum, Matches} from 'class-validator';
+ import {VenueRole} from '@prisma/client';
++import {NEW_PIN_PATTERN} from '../staff-pin';
+ 
+ export class InviteStaffDto {
+     @IsEmail()
+@@ -11,6 +12,6 @@ export class InviteStaffDto {
+ }
+ 
+ export class AcceptInviteDto {
+-    @Matches(/^\d{4,6}$/)
++    @Matches(NEW_PIN_PATTERN, {message: 'PIN must be 6 digits'})
+     pin!: string;
+ }
+diff --git a/backend/src/staff/staff-auth.controller.ts b/backend/src/staff/staff-auth.controller.ts
+index 87ff533..624d5d9 100644
+--- a/backend/src/staff/staff-auth.controller.ts
++++ b/backend/src/staff/staff-auth.controller.ts
+@@ -14,7 +14,7 @@ import { ConfigService } from '@nestjs/config';
+ import { PrismaService } from '../prisma/prisma.service';
+ import { Public } from '../auth/public.decorator';
+ import { IsEmail, IsString, Matches } from 'class-validator';
+-import {staffPinPassword} from './staff-pin';
++import {NEW_PIN_PATTERN, staffPinPassword} from './staff-pin';
+ 
+ class StaffLoginDto {
+     @IsEmail()
+@@ -25,12 +25,27 @@ class StaffLoginDto {
+     pin!: string;
+ }
+ 
+-class EnrollPinDto extends StaffLoginDto {
++class EnrollPinDto {
++    @IsEmail()
++    email!: string;
++
++    // New PINs must be 6 digits. Older 4-5 digit PINs still sign in (see
++    // StaffLoginDto) until the employee sets a new one.
++    @IsString()
++    @Matches(NEW_PIN_PATTERN, {message: 'PIN must be 6 digits'})
++    pin!: string;
++
+     @Matches(/^\d{6,10}$/) code!: string;
+ }
+ 
+ const LOCKOUT_WINDOW_MINUTES = 15;
++/** Failed attempts allowed per account from one source in the window. */
+ const MAX_ATTEMPTS = 5;
++/** Failed attempts allowed per account from all sources together. Kept low
++ * because a PIN has a small key space: 20 per 15 minutes is under 2,000 a day,
++ * which makes a 6-digit PIN impractical to guess. */
++const MAX_ACCOUNT_ATTEMPTS = 20;
++const GENERIC_LOGIN_ERROR = 'Email or PIN not recognized.';
+ 
+ @Controller('auth/staff-login')
+ export class StaffAuthController {
+@@ -52,9 +67,13 @@ export class StaffAuthController {
+             const window = {email, createdAt: {gte: since}, success: false};
+             const account = await tx.staffLoginAttempt.count({where: window});
+             const source = await tx.staffLoginAttempt.count({where: {...window, sourceKey}});
+-            if (account >= 50 || source >= MAX_ATTEMPTS) throw new HttpException('Use email recovery or try again later.', HttpStatus.TOO_MANY_REQUESTS);
++            if (account >= MAX_ACCOUNT_ATTEMPTS || source >= MAX_ATTEMPTS) throw new HttpException('Use email recovery or try again later.', HttpStatus.TOO_MANY_REQUESTS);
+             return tx.staffLoginAttempt.create({data: {email, sourceKey, success: false}});
+         });
++        // Owner accounts carry billing and every venue they own, so a short
++        // PIN must never unlock them. Owners sign in with the email link.
++        // Same message as a wrong PIN, so this can't be used to find owners.
++        if (await this.ownsAVenue(email)) throw new BadRequestException(GENERIC_LOGIN_ERROR);
+         const supabase = this.authClient();
+         let {data, error} = await supabase.auth.signInWithPassword({email, password: staffPinPassword(email, dto.pin, secret)});
+         const previous = this.config.get<string>('STAFF_PIN_PREVIOUS_SECRET');
+@@ -65,11 +84,15 @@ export class StaffAuthController {
+                 if (!upgrade.error) ({data, error} = old);
+             }
+         }
+-        if (error || !data.session) throw new BadRequestException('Email or PIN not recognized.');
++        if (error || !data.session) throw new BadRequestException(GENERIC_LOGIN_ERROR);
+         await this.prisma.staffLoginAttempt.update({where: {id: attempt.id}, data: {success: true}});
+         return {access_token: data.session.access_token, refresh_token: data.session.refresh_token};
+     }
+ 
++    private async ownsAVenue(email: string) {
++        return (await this.prisma.venueMembership.count({where: {role: 'OWNER', user: {email}}})) > 0;
++    }
++
+     private authClient() {
+         return createClient(this.config.getOrThrow('SUPABASE_URL'), this.config.getOrThrow('SUPABASE_ANON_KEY'),
+             {auth: {persistSession: false, autoRefreshToken: false}});
+@@ -85,6 +108,9 @@ export class StaffAuthController {
+         const user = verified.data.user;
+         if (verified.error || !user || user.email?.toLowerCase() !== email ||
+             !await this.prisma.venueMembership.count({where: {userId: user.id}})) throw new BadRequestException('Could not verify staff identity.');
++        if (await this.ownsAVenue(email)) {
++            throw new BadRequestException('Owner accounts sign in with the email link on the admin sign-in page, not a PIN.');
++        }
+         const result = await auth.updateUser({password: staffPinPassword(email, dto.pin, this.config.getOrThrow('STAFF_PIN_SECRET'))});
+         if (result.error) throw new BadRequestException('Could not set PIN.');
+         await this.prisma.staffLoginAttempt.deleteMany({where: {email}});
+diff --git a/backend/src/staff/staff-pin.ts b/backend/src/staff/staff-pin.ts
+index fe6f919..6a90c4d 100644
+--- a/backend/src/staff/staff-pin.ts
++++ b/backend/src/staff/staff-pin.ts
+@@ -1,5 +1,8 @@
+ import {createHmac} from 'crypto';
+ 
++/** Format for any PIN being set from now on. Login still accepts 4-6 digits. */
++export const NEW_PIN_PATTERN = /^\d{6}$/;
++
+ /** Supabase requires passwords to be at least six characters. Derive a strong,
+  * stable internal password from a staff PIN so the employee can still use a
+  * short numeric PIN at the sign-in screen. The derivation key never leaves the
+diff --git a/backend/src/staff/staff.controller.ts b/backend/src/staff/staff.controller.ts
+index 8f54a82..65fe36d 100644
+--- a/backend/src/staff/staff.controller.ts
++++ b/backend/src/staff/staff.controller.ts
+@@ -1,4 +1,4 @@
+-import {Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
++import {Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards} from '@nestjs/common';
+ import {StaffService} from './staff.service';
+ import {InviteStaffDto} from './dto/invite-staff.dto';
+ import {VenueScopeGuard} from '../common/venue-scope.guard';
+@@ -28,11 +28,11 @@ export class StaffController {
+     @Delete(':userId')
+     @Roles(VenueRole.OWNER, VenueRole.MANAGER)
+     remove(
+-        @CurrentVenue() scope: { venueId: string },
+-        @Param('userId') userId: string,
++        @CurrentVenue() scope: { venueId: string; role: VenueRole },
++        @Param('userId', ParseUUIDPipe) userId: string,
+         @CurrentUser() user: AuthenticatedUser,
+     ) {
+-        return this.staffService.remove(scope.venueId, userId, user.id);
++        return this.staffService.remove(scope.venueId, userId, user.id, scope.role);
+     }
+ 
+     @Get('shifts')
+diff --git a/backend/src/staff/staff.service.ts b/backend/src/staff/staff.service.ts
+index 1f7d8bd..b05fdd3 100644
+--- a/backend/src/staff/staff.service.ts
++++ b/backend/src/staff/staff.service.ts
+@@ -1,7 +1,8 @@
+-import {BadRequestException, ForbiddenException, GoneException, Injectable} from '@nestjs/common';
++import {BadRequestException, ForbiddenException, GoneException, Injectable, NotFoundException} from '@nestjs/common';
+ import {ConfigService} from '@nestjs/config';
+ import {createClient, SupabaseClient} from '@supabase/supabase-js';
+ import {PrismaService} from '../prisma/prisma.service';
++import {requiredAppUrl} from '../common/app-urls';
+ import {InviteStaffDto} from './dto/invite-staff.dto';
+ import {staffPinPassword} from './staff-pin';
+ import {VenueRole} from '@prisma/client';
+@@ -19,7 +20,7 @@ export class StaffService {
+         private readonly prisma: PrismaService,
+         config: ConfigService,
+     ) {
+-        this.appUrl = config.get('PUBLIC_APP_URL') ?? 'http://localhost:3000';
++        this.appUrl = requiredAppUrl('PUBLIC_APP_URL', key => config.get<string>(key));
+         this.pinSecret = config.getOrThrow('STAFF_PIN_SECRET');
+         // service_role key — same one StorageService already uses — required for
+         // the admin.inviteUserByEmail / admin.listUsers calls below. Never sent
+@@ -163,20 +164,44 @@ export class StaffService {
+                 throw new BadRequestException('This venue has reached its staff limit.');
+             }
+             await tx.venueMembership.create({data: {userId, venueId: venue.id, role: invite.role}});
++            // An owner's account must not become PIN-protected (PIN login
++            // refuses owners anyway). They keep signing in with the email link.
++            if (await tx.venueMembership.count({where: {userId, role: 'OWNER'}})) {
++                return {venueId: venue.id, pinSet: false};
++            }
+             const {error} = await this.adminClient.auth.admin.updateUserById(userId, {
+                 password: staffPinPassword(normalizedEmail, pin, this.pinSecret),
+             });
+             if (error) throw new BadRequestException('Could not set your PIN.');
+-            return {venueId: venue.id};
++            return {venueId: venue.id, pinSet: true};
+         });
+     }
+ 
+-    async remove(venueId: string, membershipUserId: string, requestingUserId: string) {
++    async remove(venueId: string, membershipUserId: string, requestingUserId: string, actorRole: VenueRole) {
+         if (membershipUserId === requestingUserId) {
+             throw new BadRequestException("You can't remove yourself from the venue.");
+         }
+-        return this.prisma.withVenueScope(venueId, (tx) =>
+-            tx.venueMembership.delete({where: {userId_venueId: {userId: membershipUserId, venueId}}}),
+-        );
++        return this.prisma.withVenueScope(venueId, async (tx) => {
++            // Lock the venue so two concurrent removals can't both pass the
++            // "last owner" check below.
++            await tx.$queryRaw`SELECT id FROM "Venue" WHERE id = ${venueId}::uuid FOR UPDATE`;
++            const target = await tx.venueMembership.findUnique({where: {userId_venueId: {userId: membershipUserId, venueId}}});
++            if (!target) throw new NotFoundException('Staff member not found.');
++            assertCanRemove(actorRole, target.role);
++            if (target.role === 'OWNER' && await tx.venueMembership.count({where: {venueId, role: 'OWNER'}}) <= 1) {
++                throw new BadRequestException('A venue must keep at least one owner.');
++            }
++            await tx.staffTableAssignment.deleteMany({where: {venueId, userId: membershipUserId}});
++            return tx.venueMembership.delete({where: {userId_venueId: {userId: membershipUserId, venueId}}});
++        });
+     }
+ }
++
++/** Who may remove whom. Owners can remove anyone (the last owner is protected
++ * separately); managers can only remove floor and station roles, never an
++ * owner or another manager. Mirrors checkInviteRole. */
++export function assertCanRemove(actorRole: VenueRole | string, targetRole: VenueRole | string) {
++    if (actorRole === 'OWNER') return;
++    if (actorRole === 'MANAGER' && !['OWNER', 'MANAGER'].includes(targetRole)) return;
++    throw new ForbiddenException('You cannot remove someone with that role.');
++}
+diff --git a/backend/src/storage/storage.service.ts b/backend/src/storage/storage.service.ts
+index 649a07f..63964be 100644
+--- a/backend/src/storage/storage.service.ts
++++ b/backend/src/storage/storage.service.ts
+@@ -1,11 +1,22 @@
+-import {Injectable} from '@nestjs/common';
++import {BadRequestException, Injectable, InternalServerErrorException, Logger, UnsupportedMediaTypeException} from '@nestjs/common';
+ import {ConfigService} from '@nestjs/config';
+ import {createClient, SupabaseClient} from '@supabase/supabase-js';
++import sharp from 'sharp';
++
++/** Largest side, in pixels, of a stored menu photo. Big enough for the item
++ * detail view on a large phone at 3x, far smaller than a camera original. */
++const MAX_DIMENSION = 1200;
++const MAX_BYTES = 5 * 1024 * 1024; // 5MB, also enforced by the upload interceptor
++/** Refuse images that decode to more than this many pixels (about 7000x7000),
++ * so a small file can't expand into gigabytes of memory. */
++const MAX_INPUT_PIXELS = 50_000_000;
++const ACCEPTED_FORMATS = new Set(['jpeg', 'png', 'webp']);
+ 
+ @Injectable()
+ export class StorageService {
+     private readonly client: SupabaseClient;
+     private readonly bucket: string;
++    private readonly logger = new Logger(StorageService.name);
+ 
+     constructor(private readonly config: ConfigService) {
+         // service_role key — server-side only, never sent to the frontend
+@@ -19,37 +30,49 @@ export class StorageService {
+         this.bucket = config.get('SUPABASE_STORAGE_BUCKET') ?? 'menu-photos';
+     }
+ 
+-    /** Reasonable size/type limits (section 11) enforced here, before any
+-     * upload touches Storage. */
+-    private assertValidImage(file: Express.Multer.File) {
+-        const MAX_BYTES = 5 * 1024 * 1024; // 5MB
+-        const ALLOWED = ['image/jpeg', 'image/png', 'image/webp'];
+-        if (!ALLOWED.includes(file.mimetype)) {
+-            throw new Error(`Unsupported image type: ${file.mimetype}`);
+-        }
+-        if (file.size > MAX_BYTES) {
+-            throw new Error('Image too large (max 5MB).');
+-        }
+-    }
+-
++    /**
++     * Checks the file by decoding it (not by the type the browser claims),
++     * then stores a resized WebP copy:
++     * - guests download a few hundred KB instead of a multi-megabyte original,
++     * - EXIF data such as GPS location is dropped,
++     * - the stored name and type come from us, never from the uploaded filename.
++     */
+     async uploadImage(venueId: string, file: Express.Multer.File): Promise<string> {
+-        this.assertValidImage(file);
+-
+-        const ext = file.originalname.split('.').pop() ?? 'jpg';
+-        // Path-namespaced by venueId — not a tenant-isolation control on its own
+-        // (Storage isn't queried per-tenant the way Postgres rows are), just
+-        // keeps uploads organized and collision-free.
+-        const path = `${venueId}/${crypto.randomUUID()}.${ext}`;
++        if (file.size > MAX_BYTES) throw new BadRequestException('Image too large (max 5MB).');
++        const output = await this.normalize(file.buffer);
++        const path = `${venueId}/${crypto.randomUUID()}.webp`;
+ 
+         const {error} = await this.client.storage
+             .from(this.bucket)
+-            .upload(path, file.buffer, {contentType: file.mimetype, upsert: false});
++            .upload(path, output, {contentType: 'image/webp', upsert: false, cacheControl: '31536000'});
+ 
+-        if (error) throw new Error(`Upload failed: ${error.message}`);
++        if (error) {
++            this.logger.error(`Photo upload failed: ${error.message}`);
++            throw new InternalServerErrorException('Could not save the photo. Try again in a moment.');
++        }
+ 
+         const {data} = this.client.storage.from(this.bucket).getPublicUrl(path);
+         return data.publicUrl;
+     }
+ 
+-
+-}
+\ No newline at end of file
++    private async normalize(input: Buffer): Promise<Buffer> {
++        let format: string | undefined;
++        try {
++            format = (await sharp(input, {limitInputPixels: MAX_INPUT_PIXELS}).metadata()).format;
++        } catch {
++            throw new UnsupportedMediaTypeException('This file is not an image we can read. Use a JPEG, PNG or WebP photo.');
++        }
++        if (!format || !ACCEPTED_FORMATS.has(format)) {
++            throw new UnsupportedMediaTypeException('Use a JPEG, PNG or WebP photo. On iPhone, HEIC photos can be exported as JPEG.');
++        }
++        try {
++            return await sharp(input, {limitInputPixels: MAX_INPUT_PIXELS})
++                .rotate() // apply the camera's orientation before EXIF is dropped
++                .resize({width: MAX_DIMENSION, height: MAX_DIMENSION, fit: 'inside', withoutEnlargement: true})
++                .webp({quality: 82})
++                .toBuffer();
++        } catch {
++            throw new BadRequestException('This image could not be processed. Try a different photo.');
++        }
++    }
++}
+diff --git a/backend/src/table-cart/table-cart.controller.ts b/backend/src/table-cart/table-cart.controller.ts
+index 4d63f20..4ae904c 100644
+--- a/backend/src/table-cart/table-cart.controller.ts
++++ b/backend/src/table-cart/table-cart.controller.ts
+@@ -1,3 +1,4 @@
++import {TableSession} from '../common/table-session.decorator';
+ import {Body, Controller, Delete, Get, Param, Patch, Post, Query} from '@nestjs/common';
+ import {Throttle} from '@nestjs/throttler';
+ import {TableCartService} from './table-cart.service';
+@@ -9,9 +10,10 @@ export class TableCartController {
+     constructor(private readonly cartService: TableCartService) {
+     }
+ 
++    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
+     @Public()
+     @Get(':token')
+-    list(@Param('token') token: string, @Query('session') session: string) {
++    list(@Param('token') token: string, @TableSession() session: string) {
+         return this.cartService.list(token, session);
+     }
+ 
+@@ -28,7 +30,7 @@ export class TableCartController {
+     update(
+         @Param('token') token: string,
+         @Param('itemId') itemId: string,
+-        @Query('session') session: string,
++        @TableSession() session: string,
+         @Body() dto: UpdateCartItemDto,
+     ) {
+         return this.cartService.update(token, itemId, session, dto);
+@@ -37,7 +39,7 @@ export class TableCartController {
+     @Throttle({ default: { limit: 30, ttl: 60_000 } })
+     @Public()
+     @Delete(':token/items/:itemId')
+-    remove(@Param('token') token: string, @Param('itemId') itemId: string, @Query('session') session: string) {
++    remove(@Param('token') token: string, @Param('itemId') itemId: string, @TableSession() session: string) {
+         return this.cartService.remove(token, itemId, session);
+     }
+ 
+@@ -45,7 +47,7 @@ export class TableCartController {
+     @Post(':token/bulk-remove')
+     bulkRemove(
+         @Param('token') token: string,
+-        @Query('session') session: string,
++        @TableSession() session: string,
+         @Body('menuItemIds') menuItemIds: string[],
+     ) {
+         return this.cartService.removeByMenuItemIds(token, menuItemIds, session);
+diff --git a/backend/src/table-cart/table-cart.service.ts b/backend/src/table-cart/table-cart.service.ts
+index aa915be..5d3babd 100644
+--- a/backend/src/table-cart/table-cart.service.ts
++++ b/backend/src/table-cart/table-cart.service.ts
+@@ -19,7 +19,7 @@ export class TableCartService {
+     async list(tableToken: string, sessionToken: string) {
+         const table = await this.tablesService.resolveByToken(tableToken);
+         return this.prisma.withVenueScope(table.venueId, async (tx) => {
+-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
++            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, sessionToken);
+             const items = await tx.tableCartItem.findMany({
+                 where: {tableId: table.id, sessionId: visit.id},
+                 orderBy: {createdAt: 'asc'},
+diff --git a/backend/src/table-requests/table-requests.controller.ts b/backend/src/table-requests/table-requests.controller.ts
+index 83f92f1..52b0ae7 100644
+--- a/backend/src/table-requests/table-requests.controller.ts
++++ b/backend/src/table-requests/table-requests.controller.ts
+@@ -1,3 +1,4 @@
++import {TableSession} from '../common/table-session.decorator';
+ import {VenueRole} from '@prisma/client';
+ import {Roles} from '../common/roles.decorator';
+ import {Body, Controller, Get, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
+@@ -45,9 +46,10 @@ export class TableRequestsController {
+         return this.service.resolve(scope.venueId, id);
+     }
+ 
++    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
+     @Public()
+     @Get('public/table-requests/:token/active')
+-    getActive(@Param('token') token: string, @Query('session') session: string) {
++    getActive(@Param('token') token: string, @TableSession() session: string) {
+         return this.service.getActiveForTable(token, session);
+     }
+ }
+\ No newline at end of file
+diff --git a/backend/src/table-requests/table-requests.service.ts b/backend/src/table-requests/table-requests.service.ts
+index 825c97d..20a24eb 100644
+--- a/backend/src/table-requests/table-requests.service.ts
++++ b/backend/src/table-requests/table-requests.service.ts
+@@ -55,7 +55,7 @@ export class TableRequestsService {
+     async getActiveForTable(tableToken: string, sessionToken: string) {
+         const table = await this.tablesService.resolveByToken(tableToken);
+         return this.prisma.withVenueScope(table.venueId, async tx => {
+-            const visit = await this.tablesService.requireVisit(tx, table.id, table.venueId, sessionToken);
++            const visit = await this.tablesService.readVisit(tx, table.id, table.venueId, sessionToken);
+             return tx.tableRequest.findMany({where: {sessionId: visit.id, status: {not: 'RESOLVED'}}});
+         });
+     }
+diff --git a/backend/src/tables/tables.controller.ts b/backend/src/tables/tables.controller.ts
+index 220ab23..d5c997e 100644
+--- a/backend/src/tables/tables.controller.ts
++++ b/backend/src/tables/tables.controller.ts
+@@ -1,6 +1,7 @@
++import {TableSession} from '../common/table-session.decorator';
+ import {Matches} from 'class-validator';
+ import {Throttle} from '@nestjs/throttler';
+-import {Body, Controller, Delete, Get, Headers, Param, Patch, Post, Res, UseGuards,} from '@nestjs/common';
++import {Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UseGuards,} from '@nestjs/common';
+ import {Response} from 'express';
+ import {TablesService} from './tables.service';
+ import {CreateAreaDto, CreateTableDto, UpdateTableDto} from './dto/table.dto';
+@@ -44,9 +45,11 @@ export class TablesController {
+         return this.tablesService.deleteArea(scope.venueId, areaId);
+     }
+ 
++    /** `?qr=1` adds a QR image per table. Only the QR and print pages need
++     * it; drawing every code on each floor-view refresh is wasted work. */
+     @Get('tables')
+-    listTables(@CurrentVenue() scope: { venueId: string }) {
+-        return this.tablesService.listTables(scope.venueId);
++    listTables(@CurrentVenue() scope: { venueId: string }, @Query('qr') qr?: string) {
++        return this.tablesService.listTables(scope.venueId, qr === '1' || qr === 'true');
+     }
+ 
+     @Post('tables')
+@@ -134,9 +137,10 @@ export class PublicTablesController {
+         return this.tablesService.pair(token, dto.code);
+     }
+ 
++    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
+     @Public()
+     @Get(':token')
+-    async resolve(@Param('token') token: string, @Headers('x-table-session') session?: string) {
++    async resolve(@Param('token') token: string, @TableSession() session?: string) {
+         const table = await this.tablesService.resolveByToken(token);
+         return {
+             table: {id: table.id, label: table.label},
+diff --git a/backend/src/tables/tables.service.ts b/backend/src/tables/tables.service.ts
+index de6a297..6fbe491 100644
+--- a/backend/src/tables/tables.service.ts
++++ b/backend/src/tables/tables.service.ts
+@@ -6,6 +6,7 @@ import * as QRCode from 'qrcode';
+ import archiver from 'archiver';
+ import {PassThrough} from 'stream';
+ import {PrismaService} from '../prisma/prisma.service';
++import {requiredAppUrl} from '../common/app-urls';
+ import {CreateAreaDto, CreateTableDto, UpdateTableDto} from './dto/table.dto';
+ 
+ @Injectable()
+@@ -24,7 +25,7 @@ export class TablesService {
+      * (see TablesService.resolveByToken) — the slug in the URL is only for
+      * a nicer link/branding, never trusted on its own. */
+     buildTableUrl(venueSlug: string, token: string): string {
+-        const base = this.config.get<string>('PUBLIC_APP_URL') ?? 'http://localhost:3000';
++        const base = requiredAppUrl('PUBLIC_APP_URL', key => this.config.get<string>(key));
+         return `${base}/r/${venueSlug}/t/${token}`;
+     }
+ 
+@@ -63,37 +64,32 @@ export class TablesService {
+ 
+     // ---------- Tables ----------
+ 
+-    async listTables(venueId: string) {
+-        return this.prisma.withVenueScope(venueId, async (tx) => {
+-            const venue = await tx.venue.findUniqueOrThrow({where: {id: venueId}});
+-            const tables = await tx.table.findMany({
++    async listTables(venueId: string, withQr = false) {
++        const {venue, tables} = await this.prisma.withVenueScope(venueId, async (tx) => ({
++            venue: await tx.venue.findUniqueOrThrow({where: {id: venueId}, select: {slug: true}}),
++            tables: await tx.table.findMany({
+                 where: {venueId},
+                 include: {area: true},
+                 orderBy: {label: 'asc'},
+-            });
+-            return Promise.all(
+-                tables.map(async (t) => ({
+-                    ...t,
+-                    orderingUrl: this.buildTableUrl(venue.slug, t.token),
+-                    qrDataUrl: await this.qrDataUrl(venue.slug, t.token),
+-                })),
+-            );
+-        });
++            }),
++        }));
++        // QR drawing happens after the transaction so it doesn't hold a
++        // database connection while it runs.
++        return Promise.all(
++            tables.map(async (t) => ({
++                ...t,
++                orderingUrl: this.buildTableUrl(venue.slug, t.token),
++                ...(withQr ? {qrDataUrl: await this.qrDataUrl(venue.slug, t.token)} : {}),
++            })),
++        );
+     }
+ 
+     async createTable(venueId: string, dto: CreateTableDto) {
+         return this.prisma.withVenueScope(venueId, async (tx) => {
+-            const venue = await tx.venue.findUniqueOrThrow({where: {id: venueId}});
+-
+-            // Plan-gated seam from section 16, made real rather than decorative:
+-            // FREE plan caps active tables at venue.maxTables.
+-            const activeCount = await tx.table.count({where: {venueId, isActive: true}});
+-            if (activeCount >= venue.maxTables) {
+-                throw new BadRequestException(
+-                    `Your plan (${venue.plan}) allows up to ${venue.maxTables} tables. ` +
+-                    `Upgrade to add more.`,
+-                );
+-            }
++            // Plan-gated seam from section 16: plans cap active tables at
++            // venue.maxTables.
++            await this.assertTableCapacity(tx, venueId);
++            const venue = await tx.venue.findUniqueOrThrow({where: {id: venueId}, select: {slug: true}});
+ 
+             if (dto.areaId) {
+                 const area = await tx.area.findUnique({where: {id: dto.areaId}});
+@@ -133,11 +129,32 @@ export class TablesService {
+ 
+     async reactivateTable(venueId: string, tableId: string) {
+         return this.prisma.withVenueScope(venueId, async (tx) => {
+-            await this.assertTableInVenue(tx, venueId, tableId);
++            const table = await tx.table.findUnique({where: {id: tableId}});
++            if (!table || table.venueId !== venueId) throw new NotFoundException('Table not found');
++            if (table.isActive) return table;
++            // Reactivating counts against the plan's table limit, the same as
++            // creating a table; otherwise deactivate/create/reactivate would
++            // get around it.
++            await this.assertTableCapacity(tx, venueId);
+             return tx.table.update({where: {id: tableId}, data: {isActive: true}});
+         });
+     }
+ 
++    /** Throws when the venue already has as many active tables as its plan
++     * allows. Locks the venue row so two requests can't both take the last
++     * slot. Call inside withVenueScope. */
++    private async assertTableCapacity(tx: PrismaClient, venueId: string) {
++        await tx.$queryRaw`SELECT id FROM "Venue" WHERE id = ${venueId}::uuid FOR UPDATE`;
++        const venue = await tx.venue.findUniqueOrThrow({where: {id: venueId}, select: {plan: true, maxTables: true}});
++        const activeCount = await tx.table.count({where: {venueId, isActive: true}});
++        if (activeCount >= venue.maxTables) {
++            throw new BadRequestException(
++                `Your plan (${venue.plan}) allows up to ${venue.maxTables} active tables. ` +
++                `Deactivate a table or upgrade to add more.`,
++            );
++        }
++    }
++
+     /** New opaque token = old printed QR code stops working immediately
+      * (section 6: "regenerate a table's QR code if needed, invalidating the
+      * old one" — e.g. a stolen/misused code). */
+@@ -299,8 +316,22 @@ export class TablesService {
+         if (!rows.length) throw new GoneException('This table is no longer active.');
+     }
+ 
++    /** For changes (cart edits, orders, requests): locks the table row so
++     * writes for one table happen one at a time. */
+     async requireVisit(tx: PrismaClient, tableId: string, venueId: string, token?: string, touch = false) {
+         await this.lockTable(tx, tableId, venueId);
++        return this.findVisit(tx, tableId, venueId, token, touch);
++    }
++
++    /** For reads that guests poll (cart, tab, order status, requests). No row
++     * lock: polls from every phone at a table would otherwise queue behind
++     * each other and behind order placement. The caller has already checked
++     * the table is active through resolveByToken. */
++    async readVisit(tx: PrismaClient, tableId: string, venueId: string, token?: string) {
++        return this.findVisit(tx, tableId, venueId, token, false);
++    }
++
++    private async findVisit(tx: PrismaClient, tableId: string, venueId: string, token: string | undefined, touch: boolean) {
+         if (!token) throw new GoneException('Ask staff to pair this device with your table.');
+         const visit = await tx.tableSession.findFirst({where: {
+             sessionToken: token, tableId, venueId, status: 'ACTIVE',
+diff --git a/backend/src/venues/dto/update-venue-settings.dto.ts b/backend/src/venues/dto/update-venue-settings.dto.ts
+index 47439e7..135bbdd 100644
+--- a/backend/src/venues/dto/update-venue-settings.dto.ts
++++ b/backend/src/venues/dto/update-venue-settings.dto.ts
+@@ -1,6 +1,8 @@
+ import {IsTimeZone} from 'class-validator';
+ import {SUPPORTED_CURRENCIES} from '../supported-currencies';
++import {MENU_LANGUAGES} from '../../menu/menu-languages';
+ import {
++    ArrayMaxSize,
+     IsArray,
+     IsBoolean,
+     IsHexColor,
+@@ -70,6 +72,7 @@ export class UpdateVenueSettingsDto {
+ 
+     @IsOptional()
+     @IsArray()
+-    @IsString({ each: true })
++    @ArrayMaxSize(MENU_LANGUAGES.length)
++    @IsIn(MENU_LANGUAGES, { each: true })
+     supportedLanguages?: string[];
+ }
+\ No newline at end of file
+diff --git a/backend/test/pin-login.test.cjs b/backend/test/pin-login.test.cjs
+index 05498ed..1a63858 100644
+--- a/backend/test/pin-login.test.cjs
++++ b/backend/test/pin-login.test.cjs
+@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
+ const {StaffAuthController} = require('../src/staff/staff-auth.controller');
+ test('a failure from another device does not consume this device’s PIN attempts', async () => {
+     let scope;
+-    const tx={$queryRaw:async()=>[],staffLoginAttempt:{deleteMany:async()=>{},count:async({where})=>{scope=where;return where.sourceKey?0:5;},create:async()=>({id:'fixture'})}};
++    const tx={venueMembership:{count:async()=>0},$queryRaw:async()=>[],staffLoginAttempt:{deleteMany:async()=>{},count:async({where})=>{scope=where;return where.sourceKey?0:5;},create:async()=>({id:'fixture'})}};
+     const ctrl=new StaffAuthController({...tx,$transaction:fn=>fn(tx)}, {getOrThrow:()=> 'fixture'});
+     await assert.rejects(ctrl.login({email:'worker@example.invalid',pin:'1234'},{ip:'127.0.0.1'}));
+     assert.ok(scope.sourceKey);
+diff --git a/backend/test/review-fixes.test.cjs b/backend/test/review-fixes.test.cjs
+new file mode 100644
+index 0000000..4687ddb
+--- /dev/null
++++ b/backend/test/review-fixes.test.cjs
+@@ -0,0 +1,146 @@
++// Unit tests for the security, bug and performance fixes from the December
++// 2026 review. They use stubs instead of a database, so they run everywhere;
++// the database-backed suites cover the same services end to end.
++const {test} = require('node:test');
++const assert = require('node:assert/strict');
++const sharp = require('sharp');
++const {StaffService, assertCanRemove} = require('../src/staff/staff.service');
++const {StaffAuthController} = require('../src/staff/staff-auth.controller');
++const {TablesService} = require('../src/tables/tables.service');
++const {StorageService} = require('../src/storage/storage.service');
++const {throttleTracker} = require('../src/common/throttle-tracker');
++const {menuLanguage} = require('../src/menu/menu-languages');
++const {requiredAppUrl} = require('../src/common/app-urls');
++
++const config = {getOrThrow: () => 'https://example.invalid', get: () => undefined};
++const status = (code) => (error) => error.getStatus?.() === code;
++
++test('managers cannot remove owners or other managers; owners can remove anyone', () => {
++    for (const target of ['OWNER', 'MANAGER']) assert.throws(() => assertCanRemove('MANAGER', target), status(403));
++    for (const target of ['STAFF', 'KITCHEN', 'BAR']) assert.doesNotThrow(() => assertCanRemove('MANAGER', target));
++    for (const target of ['OWNER', 'MANAGER', 'STAFF']) assert.doesNotThrow(() => assertCanRemove('OWNER', target));
++    for (const actor of ['STAFF', 'KITCHEN', 'BAR']) assert.throws(() => assertCanRemove(actor, 'STAFF'), status(403));
++});
++
++function staffServiceWith({targetRole, owners = 1}) {
++    const calls = [];
++    const tx = {
++        $queryRaw: async () => [],
++        venueMembership: {
++            findUnique: async () => (targetRole ? {role: targetRole} : null),
++            count: async () => owners,
++            delete: async (args) => { calls.push('delete'); return args; },
++        },
++        staffTableAssignment: {deleteMany: async () => { calls.push('release-tables'); }},
++    };
++    const prisma = {withVenueScope: (_venueId, work) => work(tx)};
++    return {service: new StaffService(prisma, config), calls};
++}
++
++test('removing staff checks the target role and keeps the last owner', async () => {
++    const venue = '00000000-0000-4000-8000-000000000001';
++    const user = '00000000-0000-4000-8000-000000000002';
++    const actor = '00000000-0000-4000-8000-000000000003';
++
++    let {service, calls} = staffServiceWith({targetRole: 'OWNER', owners: 2});
++    await assert.rejects(service.remove(venue, user, actor, 'MANAGER'), status(403));
++    assert.deepEqual(calls, []);
++
++    ({service, calls} = staffServiceWith({targetRole: 'OWNER', owners: 1}));
++    await assert.rejects(service.remove(venue, user, actor, 'OWNER'), status(400));
++    assert.deepEqual(calls, []);
++
++    ({service, calls} = staffServiceWith({targetRole: null}));
++    await assert.rejects(service.remove(venue, user, actor, 'OWNER'), status(404));
++
++    ({service, calls} = staffServiceWith({targetRole: 'STAFF'}));
++    await service.remove(venue, user, actor, 'MANAGER');
++    assert.deepEqual(calls, ['release-tables', 'delete']);
++});
++
++test('PIN sign-in refuses owner accounts with the same message as a wrong PIN', async () => {
++    const tx = {
++        $queryRaw: async () => [],
++        staffLoginAttempt: {count: async () => 0, create: async () => ({id: 'attempt'})},
++    };
++    const prisma = {...tx, $transaction: (fn) => fn(tx), venueMembership: {count: async ({where}) => (where.role === 'OWNER' ? 1 : 0)}};
++    const controller = new StaffAuthController(prisma, {getOrThrow: () => 'secret', get: () => undefined});
++    controller.authClient = () => { throw new Error('Supabase must not be called for an owner'); };
++    await assert.rejects(controller.login({email: 'owner@example.invalid', pin: '123456'}, {ip: '203.0.113.9'}),
++        (error) => error.getStatus() === 400 && error.message === 'Email or PIN not recognized.');
++});
++
++test('PIN sign-in locks an account after 20 failures from all sources', async () => {
++    const tx = {
++        $queryRaw: async () => [],
++        staffLoginAttempt: {count: async ({where}) => (where.sourceKey ? 0 : 20), create: async () => ({id: 'attempt'})},
++    };
++    const controller = new StaffAuthController({...tx, $transaction: (fn) => fn(tx)}, {getOrThrow: () => 'secret', get: () => undefined});
++    await assert.rejects(controller.login({email: 'cook@example.invalid', pin: '123456'}, {ip: '203.0.113.9'}), status(429));
++});
++
++test('reactivating a table respects the plan limit', async () => {
++    const venueId = '00000000-0000-4000-8000-000000000001';
++    let updated = false;
++    const tx = {
++        $queryRaw: async () => [],
++        table: {
++            findUnique: async () => ({id: 't1', venueId, isActive: false}),
++            count: async () => 5,
++            update: async () => { updated = true; },
++        },
++        venue: {findUniqueOrThrow: async () => ({plan: 'FREE', maxTables: 5})},
++    };
++    const service = new TablesService({withVenueScope: (_id, work) => work(tx)}, {get: () => undefined});
++    await assert.rejects(service.reactivateTable(venueId, 't1'), status(400));
++    assert.equal(updated, false);
++
++    tx.table.count = async () => 4;
++    await service.reactivateTable(venueId, 't1');
++    assert.equal(updated, true);
++});
++
++test('rate-limit keys separate staff, printers and tables sharing one IP', () => {
++    const base = {ip: '198.51.100.7', headers: {}, params: {}, body: {}, query: {}};
++    const staffA = throttleTracker({...base, headers: {authorization: 'Bearer token-a'}});
++    const staffB = throttleTracker({...base, headers: {authorization: 'Bearer token-b'}});
++    const printer = throttleTracker({...base, headers: {'x-printer-token': 'p'}});
++    const table1 = throttleTracker({...base, params: {token: 'table-1'}});
++    const table2 = throttleTracker({...base, body: {tableToken: 'table-2'}});
++    const anonymous = throttleTracker(base);
++    assert.equal(new Set([staffA, staffB, printer, table1, table2, anonymous]).size, 6);
++    assert.equal(anonymous, 'ip:198.51.100.7');
++    assert.ok(!staffA.includes('token-a'), 'raw tokens must not be stored as keys');
++});
++
++test('only known menu languages reach the cache key', () => {
++    assert.equal(menuLanguage('MK'), 'mk');
++    assert.equal(menuLanguage('al'), 'al');
++    for (const value of ['xx', '__proto__', 'a'.repeat(500), undefined, ['mk']]) assert.equal(menuLanguage(value), undefined);
++});
++
++test('public URLs are required in production', () => {
++    const previous = process.env.NODE_ENV;
++    try {
++        process.env.NODE_ENV = 'production';
++        assert.throws(() => requiredAppUrl('PUBLIC_APP_URL', () => undefined), /PUBLIC_APP_URL must be set/);
++        assert.equal(requiredAppUrl('PUBLIC_APP_URL', () => 'https://app.example.com/'), 'https://app.example.com');
++        process.env.NODE_ENV = 'development';
++        assert.equal(requiredAppUrl('FRONTEND_URL', () => undefined), 'http://localhost:3000');
++    } finally {
++        process.env.NODE_ENV = previous;
++    }
++});
++
++test('uploads are decoded, resized to WebP, and non-images are refused with a 415', async () => {
++    const storage = new StorageService(config);
++    const photo = await sharp({create: {width: 3000, height: 2000, channels: 3, background: '#c5ef7c'}}).jpeg().toBuffer();
++    const stored = await storage.normalize(photo);
++    const meta = await sharp(stored).metadata();
++    assert.equal(meta.format, 'webp');
++    assert.equal(Math.max(meta.width, meta.height), 1200);
++
++    await assert.rejects(storage.normalize(Buffer.from('<html><script>alert(1)</script></html>')), status(415));
++    const gif = await sharp({create: {width: 10, height: 10, channels: 3, background: '#000'}}).gif().toBuffer();
++    await assert.rejects(storage.normalize(gif), status(415));
++});
+-- 
+2.43.0
+

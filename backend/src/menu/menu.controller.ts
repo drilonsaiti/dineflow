@@ -1,3 +1,4 @@
+import {Throttle} from '@nestjs/throttler';
 import {Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
 import {MenuService} from './menu.service';
 import {CreateCategoryDto, UpdateCategoryDto} from './dto/category.dto';
@@ -8,10 +9,17 @@ import {Roles} from '../common/roles.decorator';
 import {CurrentVenue} from '../common/current-user.decorator';
 import {Public} from '../auth/public.decorator';
 import {VenueRole} from '@prisma/client';
+import {IsBoolean} from 'class-validator';
 
-// All management routes require OWNER or MANAGER (section 3: staff/kitchen
-// "cannot edit menu/tables"). Read is available to any member implicitly
-// via VenueScopeGuard's membership check with no @Roles() on GET routes.
+// Every route here requires OWNER or MANAGER through the class-level @Roles
+// (section 3: staff/kitchen "cannot edit menu/tables"), including the GET
+// routes. The one exception is availability, which overrides the roles below.
+// Floor staff read the menu through the public menu endpoint instead.
+class SetAvailabilityDto {
+    @IsBoolean()
+    isAvailable!: boolean;
+}
+
 @Controller('venues/:venueId/menu')
 @UseGuards(VenueScopeGuard)
 @Roles(VenueRole.OWNER, VenueRole.MANAGER)
@@ -79,9 +87,9 @@ export class MenuController {
     setAvailability(
         @CurrentVenue() scope: { venueId: string },
         @Param('itemId') itemId: string,
-        @Body('isAvailable') isAvailable: boolean,
+        @Body() dto: SetAvailabilityDto,
     ) {
-        return this.menuService.setAvailability(scope.venueId, itemId, isAvailable);
+        return this.menuService.setAvailability(scope.venueId, itemId, dto.isAvailable);
     }
 
     @Delete('items/:itemId')
@@ -121,6 +129,9 @@ export class PublicMenuController {
     constructor(private readonly menuService: MenuService) {
     }
 
+    // Every guest in the room loads this, often from the venue's one Wi-Fi IP.
+    // Responses are cached for 15s, so a higher limit is cheap.
+    @Throttle({default: {limit: 300, ttl: 60_000}})
     @Public()
     @Get(':venueSlug')
     getPublicMenu(@Param('venueSlug') venueSlug: string, @Query('lang') lang?: string) {

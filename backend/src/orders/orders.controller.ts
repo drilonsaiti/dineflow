@@ -1,3 +1,4 @@
+import {TableSession} from '../common/table-session.decorator';
 import {Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards} from '@nestjs/common';
 import {OrdersService} from './orders.service';
 import {PlaceOrderDto} from './dto/place-order.dto';
@@ -21,6 +22,10 @@ class AdvanceStatusDto {
     expectedVersion!: number;
 }
 
+class FireCourseDto {
+    @IsInt() @Min(1) courseNumber!: number;
+}
+
 class CompleteItemDto {
     @IsBoolean() done!: boolean;
     @IsInt() @Min(0) expectedVersion!: number;
@@ -40,15 +45,17 @@ export class OrdersController {
         return this.ordersService.placeOrder(dto);
     }
 
+    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
     @Public()
     @Get('public/tables/:token/checkouts/:key')
-    receipt(@Param('token') token: string, @Param('key') key: string, @Headers('x-table-session') session: string) {
+    receipt(@Param('token') token: string, @Param('key') key: string, @TableSession() session: string) {
         return this.ordersService.checkoutReceipt(token, key, session);
     }
 
+    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
     @Public()
     @Get('public/orders/:orderId')
-    trackOrder(@Param('orderId') orderId: string, @Query('table') tableToken: string, @Headers('x-table-session') session: string) {
+    trackOrder(@Param('orderId') orderId: string, @Query('table') tableToken: string, @TableSession() session: string) {
         return this.ordersService.getForCustomer(orderId, tableToken, session);
     }
 
@@ -96,9 +103,10 @@ export class OrdersController {
         return this.ordersService.submitFeedback(orderId, dto);
     }
 
+    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
     @Public()
     @Get('public/tables/:token/tab')
-    getTableTab(@Param('token') token: string, @Query('session') session: string) {
+    getTableTab(@Param('token') token: string, @TableSession() session: string) {
         return this.ordersService.getTableTab(token, session);
     }
 
@@ -108,16 +116,17 @@ export class OrdersController {
         return this.ordersService.getOneForVenue(scope.venueId, orderId);
     }
 
+    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
     @Public()
     @Get('public/tables/:token/itemized-bill')
-    getItemizedBill(@Param('token') token: string, @Query('session') session: string) {
+    getItemizedBill(@Param('token') token: string, @TableSession() session: string) {
         return this.ordersService.getItemizedBill(token, session);
     }
 
     @Patch('venues/:venueId/orders/:orderId/fire-course')
     @UseGuards(VenueScopeGuard)
-    fireCourse(@CurrentVenue() scope: { venueId: string; role: string }, @CurrentUser() user: AuthenticatedUser, @Param('orderId') orderId: string, @Body('courseNumber') courseNumber: number) {
-        return this.ordersService.fireCourse(scope.venueId, orderId, courseNumber, user.id, scope.role);
+    fireCourse(@CurrentVenue() scope: { venueId: string; role: string }, @CurrentUser() user: AuthenticatedUser, @Param('orderId') orderId: string, @Body() dto: FireCourseDto) {
+        return this.ordersService.fireCourse(scope.venueId, orderId, dto.courseNumber, user.id, scope.role);
     }
 
     @Post('venues/:venueId/orders')

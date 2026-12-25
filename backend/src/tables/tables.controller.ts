@@ -1,6 +1,7 @@
+import {TableSession} from '../common/table-session.decorator';
 import {Matches} from 'class-validator';
 import {Throttle} from '@nestjs/throttler';
-import {Body, Controller, Delete, Get, Headers, Param, Patch, Post, Res, UseGuards,} from '@nestjs/common';
+import {Body, Controller, Delete, Get, Param, Patch, Post, Query, Res, UseGuards,} from '@nestjs/common';
 import {Response} from 'express';
 import {TablesService} from './tables.service';
 import {CreateAreaDto, CreateTableDto, UpdateTableDto} from './dto/table.dto';
@@ -44,9 +45,11 @@ export class TablesController {
         return this.tablesService.deleteArea(scope.venueId, areaId);
     }
 
+    /** `?qr=1` adds a QR image per table. Only the QR and print pages need
+     * it; drawing every code on each floor-view refresh is wasted work. */
     @Get('tables')
-    listTables(@CurrentVenue() scope: { venueId: string }) {
-        return this.tablesService.listTables(scope.venueId);
+    listTables(@CurrentVenue() scope: { venueId: string }, @Query('qr') qr?: string) {
+        return this.tablesService.listTables(scope.venueId, qr === '1' || qr === 'true');
     }
 
     @Post('tables')
@@ -134,9 +137,10 @@ export class PublicTablesController {
         return this.tablesService.pair(token, dto.code);
     }
 
+    @Throttle({default: {limit: 300, ttl: 60_000}}) // polled by every guest phone at the table; counted per table + IP
     @Public()
     @Get(':token')
-    async resolve(@Param('token') token: string, @Headers('x-table-session') session?: string) {
+    async resolve(@Param('token') token: string, @TableSession() session?: string) {
         const table = await this.tablesService.resolveByToken(token);
         return {
             table: {id: table.id, label: table.label},

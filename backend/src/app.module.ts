@@ -17,14 +17,23 @@ import {TableRequestsModule} from './table-requests/table-requests.module';
 import {BillingModule} from './billing/billing.module';
 import {TableCartModule} from "./table-cart/table-cart.module";
 import {TableAssignmentsModule} from "./table-assignments/table-assignments.module";
+import type {Request} from 'express';
+import {clientIp, isPublicRoute, throttleTracker} from './common/throttle-tracker';
 
 @Module({
     imports: [
         ConfigModule.forRoot({isGlobal: true}),
-        // Global default: 60 requests/minute per IP across the whole API.
-        // Specific endpoints (see OrdersController.placeOrder) override this
-        // with a tighter limit where abuse risk is higher.
-        ThrottlerModule.forRoot([{ttl: 60_000, limit: 60}]),
+        // "default": 60 requests/minute per caller (see throttleTracker: staff
+        // per sign-in, guests per table and IP, printer per credential).
+        // Routes override it with @Throttle({default: ...}) where abuse risk
+        // is higher (PIN login, orders) or polling needs more room.
+        // "ip": an overall ceiling per IP that routes never override. One
+        // guest phone polls up to about 32 times a minute, so this leaves
+        // room for roughly 90 phones on a venue's shared Wi-Fi.
+        ThrottlerModule.forRoot([
+            {name: 'default', ttl: 60_000, limit: 60, getTracker: (req, context) => throttleTracker(req as Request, isPublicRoute(context))},
+            {name: 'ip', ttl: 60_000, limit: 3_000, getTracker: (req) => 'ip:' + clientIp(req as Request)},
+        ]),
         CacheModule.register({isGlobal: true}),
         PrismaModule,
         AuthModule,

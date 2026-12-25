@@ -1,3 +1,4 @@
+import {Throttle} from '@nestjs/throttler';
 import {Body, Controller, Delete, Get, Headers, Param, ParseUUIDPipe, Post, UseGuards} from '@nestjs/common';
 import {VenueRole} from '@prisma/client';
 import {IsIn} from 'class-validator';
@@ -35,10 +36,12 @@ export class PrinterController {
         return this.printer.retry(venue.venueId, id);
     }
 
+    @Throttle({default: {limit: 120, ttl: 60_000}}) // per printer credential
     @Public()
     @Post('printer-agent/claim')
     async claim(@Headers('x-printer-token') token: string) { return {job: await this.printer.claim(token)}; }
 
+    @Throttle({default: {limit: 120, ttl: 60_000}})
     @Public()
     @Post('printer-agent/jobs/:id/result')
     complete(@Headers('x-printer-token') token: string, @Param('id', ParseUUIDPipe) id: string, @Body() body: PrintResult) {
