@@ -20,7 +20,7 @@ export function MarketingNav() {
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
             <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="DineFlow home">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#191b19] dark:bg-[#c5ef7c]"><Utensils className="h-[17px] w-[17px] text-[#c5ef7c] dark:text-[#191b19]"/></span>
-                <span className="text-[17px] font-bold tracking-[-0.05em] text-[#191b19] dark:text-white">DineFlow</span>
+                <span className="text-[17px] font-bold tracking-[-0.025em] text-[#191b19] dark:text-white">DineFlow</span>
             </Link>
 
             <nav aria-label="Main navigation" className="hidden items-center gap-7 text-[13px] font-medium text-[#73756f] lg:flex">

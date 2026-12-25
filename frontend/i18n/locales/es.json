@@ -8,7 +8,9 @@
     "dietaryFilters": "Filtros dietéticos",
     "showOnly": "Mostrar solo",
     "excludeAllergens": "Excluir (alérgenos)",
-    "noItemsMatchFilters": "Ningún artículo de esta categoría coincide con tus filtros."
+    "noItemsMatchFilters": "Ningún artículo de esta categoría coincide con tus filtros.",
+    "clearFilters": "Quitar filtros",
+    "categories": "Categorías del menú"
   },
   "recommendation": {
     "badge": "Recomendación del chef",
@@ -17,8 +19,7 @@
     "until": "Disponible hasta las {time}"
   },
   "popular": {
-    "title": "Popular hoy",
-    "ordersToday": "{n} pedidos hoy"
+    "title": "Popular hoy"
   },
   "itemDetail": {
     "required": "Obligatorio",
@@ -26,12 +27,13 @@
     "upTo": "hasta {n}",
     "noteLabel": "Nota para la cocina (opcional)",
     "notePlaceholder": "Sin cebolla, extra picante, etc.",
-    "addToCart": "Añadir al carrito · {price}",
+    "addToCart": "Añadir al carrito",
     "chooseAtLeast": "Elige al menos {n} {group}.",
     "choose": "Elige {group}.",
     "close": "Cerrar",
     "decreaseQuantity": "Disminuir cantidad",
-    "increaseQuantity": "Aumentar cantidad"
+    "increaseQuantity": "Aumentar cantidad",
+    "addError": "No se pudo añadir al carrito. Inténtalo de nuevo."
   },
   "cart": {
     "title": "Pedido de la mesa",
@@ -41,7 +43,7 @@
     "notePlaceholder": "Nota, p. ej., sin cebolla",
     "customerNameLabel": "Tu nombre para el pedido (opcional)",
     "customerNamePlaceholder": "Para que el personal pueda llamarte por tu nombre",
-    "phoneLabel": "Teléfono (opcional — recibirás un mensaje cuando esté listo)",
+    "phoneLabel": "Teléfono (opcional)",
     "orderNoteLabel": "Nota para todo el pedido (opcional)",
     "subtotal": "Subtotal",
     "tax": "Impuesto ({rate}%)",
@@ -58,8 +60,11 @@
     "increaseQuantity": "Aumentar cantidad",
     "remove": "Eliminar",
     "detailsToggle": "Añadir tu nombre, teléfono o una nota (opcional)",
-    "viewCartOne": "Ver carrito · {count} artículo",
-    "viewCartMany": "Ver carrito · {count} artículos"
+    "viewCart": "Ver carrito",
+    "addNote": "Añadir nota",
+    "loading": "Cargando tu pedido…",
+    "checkLast": "Comprobar tu último pedido",
+    "phoneHint": "Para que el personal pueda contactarte sobre este pedido."
   },
   "tracking": {
     "orderLabel": "Pedido",
@@ -83,8 +88,6 @@
     "tapToAdjust": ". Pulsa abajo para ajustar.",
     "waiterOnWay": "Un miembro del personal está en camino.",
     "billBroughtCash": "El personal traerá la cuenta para el pago en efectivo.",
-    "splitEach": "Dividida entre {n}: {amount} por persona.",
-    "itemizedLink": "Ver quién pidió qué (detallado)",
     "howWasEverything": "¿Qué tal estuvo todo?",
     "feedbackPlaceholder": "¿Quieres añadir algo? (opcional)",
     "submit": "Enviar",
@@ -95,7 +98,8 @@
     "loading": "Cargando pedido…",
     "orderStatus": "Estado del pedido",
     "itemizedBill": "Cuenta detallada",
-    "addTip": "Añadir propina"
+    "addTip": "Añadir propina",
+    "starLabel": "{n} de 5 estrellas"
   },
   "tab": {
     "loading": "Cargando…",
@@ -115,6 +119,17 @@
   "common": {
     "retry": "Reintentar",
     "loadFailed": "Algo salió mal. Comprueba tu conexión e inténtalo de nuevo.",
-    "notPaired": "Este teléfono no está conectado a la visita de tu mesa. Pide un código de emparejamiento al personal."
+    "notPaired": "Este teléfono no está conectado a la visita de tu mesa. Pide un código de emparejamiento al personal.",
+    "language": "Idioma",
+    "darkMode": "Modo oscuro",
+    "lightMode": "Modo claro"
+  },
+  "pairing": {
+    "title": "Introduce el código de tu mesa",
+    "text": "Pide el código al personal. Lo necesitas para pedir desde este teléfono.",
+    "label": "Código de la mesa",
+    "join": "Unirse",
+    "joining": "Conectando…",
+    "wrongCode": "El código es incorrecto o ha caducado. Pide uno nuevo al personal."
   }
 }

@@ -6,14 +6,17 @@ import {useServiceClock} from '@/hooks/useServiceClock';
 import {StaffPairingCode} from '@/components/VisitPairing';
 
 import {use, useState, useEffect} from 'react';
-import {ArrowUpRight, Check, Users, X} from 'lucide-react';
+import Link from 'next/link';
+import {Plus, X} from 'lucide-react';
 import {subscribeQueue} from '@/lib/queue-sync';
 import {acquireSocket,joinVenueRoom} from '@/lib/socket';
 import {useTables} from '@/hooks/useTables';
 import {useOrders, useOrdersForTable} from '@/hooks/useOrders';
 import {useClaimTable, useReleaseTable, useTableAssignments} from '@/hooks/useTableAssignments';
 import {useCurrentUserId} from '@/hooks/useCurrentUser';
-import {Checkbox} from '@/components/ui/Checkbox';
+import {PageHeader, PageLoading} from '@/components/PageHeader';
+import {ticketAge, type StaffOrder} from '@/lib/tickets';
+import {groupByArea} from '@/lib/table-order';
 import {Dialog, DialogContent, DialogTitle} from '@/components/ui/Dialog';
 
 export default function TablesLivePage({params}: { params: Promise<{ venueId: string }> }) {
@@ -22,7 +25,7 @@ export default function TablesLivePage({params}: { params: Promise<{ venueId: st
     const actions = useTicketActions(venueId);
     const currentUserId = useCurrentUserId();
 
-    const {data: allTables = []} = useTables(venueId);
+    const {data: allTables = [], isPending: loadingTables} = useTables(venueId);
     const tables = allTables.filter((t) => t.isActive);
     const {data: activeOrders = [], refetch: readActive} = useOrders(venueId); // React Query polls/refetches automatically per its default staleTime — no manual setInterval needed
     const {data: assignments = []} = useTableAssignments(venueId);
@@ -43,85 +46,94 @@ export default function TablesLivePage({params}: { params: Promise<{ venueId: st
         return ()=>{stop();release();};
     },[venueId,selectedTableId,readActive,readTable]);
 
-    const activeCountByTable = activeOrders.reduce<Record<string, number>>((acc, o: any) => {
-        acc[o.tableId] = (acc[o.tableId] ?? 0) + 1;
-        return acc;
-    }, {});
+    const ordersByTable = new Map<string, StaffOrder[]>();
+    for (const order of activeOrders as StaffOrder[]) {
+        ordersByTable.set(order.tableId, [...(ordersByTable.get(order.tableId) ?? []), order]);
+    }
 
     const selectedTable = tables.find((t) => t.id === selectedTableId);
 
-    const visibleTables = tables.filter((table) => {
-        if (!myTablesOnly) return true;
-        const assignment = assignments.find((a) => a.tableId === table.id);
-        return assignment?.userId === currentUserId;
-    });
+    const selectedAssignment = assignments.find((a) => a.tableId === selectedTableId);
+    const mine = (tableId: string) => assignments.find((a) => a.tableId === tableId)?.userId === currentUserId;
+    const areas = groupByArea(tables.filter((table) => !myTablesOnly || mine(table.id)));
+    const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+    if (loadingTables) return <PageLoading label="Loading tables"/>;
 
     return (
-        <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
-            <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-                <div><p className="text-sm font-medium text-muted">Floor overview</p><h1 className="mt-1 text-3xl">Tables</h1><p className="mt-1 text-sm text-muted">Check table activity and jump into an order.</p></div>
-                <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-ink dark:text-white">
-                    <Checkbox
-                        checked={myTablesOnly}
-                        onCheckedChange={(checked) => setMyTablesOnly(checked === true)}
-                    />
-                    My tables only
-                </label>
-            </div>
+        <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+            <PageHeader
+                title="Tables"
+                description={`${plural(ordersByTable.size, 'table')} of ${tables.length} with open orders, ${plural(activeOrders.length, 'order')} in total.`}
+                actions={
+                    <div role="group" aria-label="Which tables to show" className="grid w-full grid-cols-2 rounded-lg border border-hairline bg-canvas p-1 dark:border-white/10 dark:bg-surface-dark-elevated sm:w-auto">
+                        {[{on: false, text: 'All tables'}, {on: true, text: 'My tables'}].map(({on, text}) =>
+                            <button key={text} aria-pressed={myTablesOnly === on} onClick={() => setMyTablesOnly(on)}
+                                className={`min-h-10 rounded-md px-4 text-sm font-medium transition-colors ${myTablesOnly === on ? 'bg-ink text-white dark:bg-lime dark:text-ink' : 'text-muted hover:text-ink dark:hover:text-white'}`}>{text}</button>)}
+                    </div>}
+            />
 
-            <div className="mb-5 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-                <span className="rounded-xl border border-hairline bg-canvas px-4 py-3 text-muted shadow-sm dark:border-white/[0.08] dark:bg-surface-dark-elevated"><strong className="mr-1 text-lg text-ink dark:text-white">{tables.length}</strong> active tables</span>
-                <span className="rounded-xl border border-hairline bg-canvas px-4 py-3 text-muted shadow-sm dark:border-white/[0.08] dark:bg-surface-dark-elevated"><strong className="mr-1 text-lg text-ink dark:text-white">{Object.keys(activeCountByTable).length}</strong> with orders</span>
-                <span className="rounded-xl border border-hairline bg-canvas px-4 py-3 text-muted shadow-sm dark:border-white/[0.08] dark:bg-surface-dark-elevated"><strong className="mr-1 text-lg text-ink dark:text-white">{activeOrders.length}</strong> open orders</span>
-            </div>
-            {visibleTables.length === 0 ? <div className="rounded-xl border border-dashed border-hairline bg-canvas p-10 text-center dark:border-gray-800 dark:bg-surface-dark-elevated"><Users className="mx-auto h-8 w-8 text-muted-soft"/><p className="mt-3 font-medium text-ink dark:text-white">No tables to show</p><p className="mt-1 text-sm text-muted">{myTablesOnly ? 'You have not claimed any tables yet.' : 'Add tables in Tables & QR to set up your floor.'}</p></div> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {visibleTables.map((table) => {
-                    const count = activeCountByTable[table.id] ?? 0;
-                    const assignment = assignments.find((a) => a.tableId === table.id);
-                    return (
-                        <div
-                            key={table.id}
-                            className={`rounded-xl border bg-canvas p-5 shadow-sm transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0 dark:bg-surface-dark-elevated ${count > 0 ? 'border-primary/50 dark:border-[#c5ef7c]/40' : 'border-hairline dark:border-white/[0.09]'}`}
-                        >
-                            <button onClick={() => setSelectedTableId(table.id)} className="flex w-full items-start justify-between gap-3 text-left">
-                                <div><p className="text-lg font-semibold text-ink dark:text-white">{table.label}</p><p className="mt-0.5 text-sm text-muted">{table.area?.name ?? 'Main floor'}</p></div>
-                                <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${count > 0 ? 'bg-[#eff2e9] text-[#526b32] dark:bg-[#c5ef7c]/10 dark:text-[#c5ef7c]' : 'bg-surface-card text-muted dark:bg-white/5 dark:text-gray-400'}`}><span className={`h-1.5 w-1.5 rounded-full ${count > 0 ? 'bg-primary dark:bg-[#c5ef7c]' : 'bg-gray-500'}`}/>{count > 0 ? 'In service' : 'Available'}</span>
-                            </button>
-                            <div className="mt-5 flex items-center justify-between border-t border-hairline pt-4 dark:border-gray-700">
-                                <div><p className="text-sm font-medium text-ink dark:text-white">{count} open order{count === 1 ? '' : 's'}</p><p className="mt-1 text-xs text-muted">{assignment ? assignment.user.fullName ?? assignment.user.email : 'No server assigned'}</p></div>
-                                {assignment?.userId === currentUserId ? (
-                                    <button onClick={() => releaseMutation.mutate(table.id)} className="rounded-lg p-2 text-muted hover:bg-error/10 hover:text-error" aria-label={`Release ${table.label}`} title="Release table"><Check className="h-4 w-4"/></button>
-                                ) : (
-                                    <button onClick={() => claimMutation.mutate(table.id)} className="rounded-lg border border-hairline px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-card dark:border-gray-700 dark:text-white dark:hover:bg-gray-800">Claim</button>
-                                )}
-                            </div>
-                            <StaffPairingCode venueId={venueId} tableId={table.id}/>
-                            <a href={`/admin/${venueId}/take-order/${table.id}`} className="mt-3 flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-active dark:bg-[#c5ef7c] dark:text-[#191b19] dark:hover:bg-[#d4f69a]">Take order <ArrowUpRight className="h-4 w-4"/></a>
-                        </div>
-                    );
-                })}
+            {areas.length === 0 && <div className="rounded-xl border border-dashed border-hairline px-6 py-14 text-center dark:border-white/15">
+                <p className="font-medium text-ink dark:text-white">{myTablesOnly ? 'You haven’t taken any tables yet' : 'No tables yet'}</p>
+                <p className="mt-1 text-sm text-muted">{myTablesOnly ? 'Open a table and choose “Take this table” to see it here.' : 'Add your tables under Tables & QR.'}</p>
             </div>}
 
+            {areas.map((area) => <section key={area.id} aria-label={area.name ?? 'Tables without an area'}>
+                {(areas.length > 1 || area.name) && <h2 className="mb-3 text-base">{area.name ?? 'No area'}</h2>}
+                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5">
+                    {area.tables.map((table) => {
+                        const orders = ordersByTable.get(table.id) ?? [];
+                        const oldest = orders.reduce<StaffOrder | null>((first, order) => !first || Date.parse(order.createdAt) < Date.parse(first.createdAt) ? order : first, null);
+                        const late = orders.some((order) => ticketAge(order, clock.now, clock.threshold).level === 'delayed');
+                        const ready = orders.some((order) => order.status === 'READY');
+                        const assignment = assignments.find((a) => a.tableId === table.id);
+                        const minutes = oldest ? Math.max(0, Math.floor((clock.now - Date.parse(oldest.createdAt)) / 60000)) : 0;
+                        const busy = orders.length > 0;
+                        return (
+                            <li key={table.id} className={`flex min-h-[136px] flex-col rounded-xl border transition-colors ${busy
+                                ? late ? 'border-error/40 bg-canvas dark:border-error/60 dark:bg-surface-dark-elevated' : 'border-primary/50 bg-canvas dark:border-lime/40 dark:bg-surface-dark-elevated'
+                                : 'border-hairline bg-canvas/60 dark:border-white/10 dark:bg-white/[0.02]'}`}>
+                                <button onClick={() => setSelectedTableId(table.id)} className="flex flex-1 flex-col items-start rounded-t-xl p-3.5 pb-2 text-left hover:bg-surface-soft/70 dark:hover:bg-white/[0.04] sm:p-4 sm:pb-2">
+                                    <span className="text-lg font-semibold leading-6 text-ink dark:text-white">{table.label}</span>
+                                    <span className={`mt-1 text-sm ${late ? 'font-medium text-error dark:text-[#ffaba1]' : busy ? 'font-medium text-primary-active dark:text-lime' : 'text-muted'}`}>
+                                        {busy ? <>{plural(orders.length, 'order')}{late ? `, late (${minutes} min)` : ready ? ', ready' : `, ${minutes} min`}</> : 'Free'}
+                                    </span>
+                                    <span className="mt-auto block max-w-full truncate pt-2 text-sm text-muted">{assignment ? (assignment.userId === currentUserId ? 'You' : assignment.user.fullName ?? assignment.user.email) : ''}</span>
+                                </button>
+                                <Link href={`/admin/${venueId}/take-order/${table.id}`} aria-label={`Take order for ${table.label}`} className="flex min-h-11 items-center justify-center gap-1.5 rounded-b-xl border-t border-hairline-soft text-sm font-medium text-ink transition-colors hover:bg-surface-card dark:border-white/[0.07] dark:text-white dark:hover:bg-white/[0.07]"><Plus className="h-4 w-4" aria-hidden/>Take order</Link>
+                            </li>
+                        );
+                    })}
+                </ul>
+            </section>)}
+
             <Dialog open={!!selectedTableId} onOpenChange={(open) => !open && setSelectedTableId(null)}>
-                <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto">
+                <DialogContent aria-describedby={undefined} className="max-h-[88dvh] max-w-lg overflow-y-auto overscroll-contain p-4 sm:p-6">
                     <div className="flex items-center justify-between">
-                        <DialogTitle>{selectedTable?.label}</DialogTitle>
-                        <button
-                            onClick={() => setSelectedTableId(null)}
-                            className="flex h-9 w-9 items-center justify-center rounded-full text-muted hover:bg-surface-card dark:hover:bg-surface-dark"
-                            aria-label="Close"
-                        >
-                            <X className="h-4 w-4" aria-hidden/>
-                        </button>
+                        <DialogTitle className="text-xl">{selectedTable?.label}</DialogTitle>
+                        <button onClick={() => setSelectedTableId(null)} className="icon-btn -mr-2" aria-label="Close"><X className="h-5 w-5" aria-hidden/></button>
                     </div>
 
-                    <div className="mt-4 space-y-4">
-                        {!live && !loadingTable && <p role="status">Live connection unavailable. Checking for updates.</p>}
-                        {loadingTable && <p role="status">Loading tickets…</p>}
-                        {failedTable && <p role="alert">Could not refresh tickets.</p>}
+                    {selectedTable && <>
+                        <p className="text-sm text-muted">{selectedAssignment
+                            ? selectedAssignment.userId === currentUserId ? 'You are serving this table.' : `Served by ${selectedAssignment.user.fullName ?? selectedAssignment.user.email}.`
+                            : 'Nobody is serving this table yet.'}</p>
+                        <div className="mt-4 grid grid-cols-2 gap-2">
+                            {selectedAssignment?.userId === currentUserId
+                                ? <button onClick={() => releaseMutation.mutate(selectedTable.id)} disabled={releaseMutation.isPending} className="btn-secondary !px-3">Release table</button>
+                                : <button onClick={() => claimMutation.mutate(selectedTable.id)} disabled={claimMutation.isPending} className="btn-secondary !px-3">Take this table</button>}
+                            <Link href={`/admin/${venueId}/take-order/${selectedTable.id}`} className="btn-primary !px-3">Take order</Link>
+                        </div>
+                        <div className="mt-3"><StaffPairingCode key={selectedTable.id} venueId={venueId} tableId={selectedTable.id}/></div>
+                    </>}
+
+                    <div className="mt-5 space-y-3">
+                        {!live && !loadingTable && <p role="status" className="text-sm text-warning-ink dark:text-[#f7cf82]">Live connection unavailable. Checking for updates.</p>}
+                        {loadingTable && <p role="status" className="text-sm text-muted">Loading orders…</p>}
+                        {failedTable && <p role="alert" className="text-sm text-error">Could not refresh the orders.</p>}
                         {!loadingTable && !failedTable && tableOrders.length === 0 &&
-                            <p className="text-sm text-muted-soft">No orders yet for this table.</p>}
-                        {actions.error && <p role="alert">{actions.error}</p>}
+                            <p className="rounded-xl border border-dashed border-hairline py-8 text-center text-sm text-muted dark:border-white/15">No orders for this table yet.</p>}
+                        {actions.error && <p role="alert" className="text-sm text-error">{actions.error}</p>}
                         <TicketClock.Provider value={clock}>{tableOrders.map(order => <OrderCard key={order.id} venueId={venueId} actions={actions} order={order}/>)}</TicketClock.Provider>
                     </div>
                 </DialogContent>

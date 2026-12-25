@@ -14,7 +14,9 @@ test('a clock tick updates the late filter without rebuilding item rows', () => 
         firedCourseNumbers:[],items:[{id:'line',quantity:1,courseNumber:1,note:null,
             get itemName(){return name()},menuItem:{name:'Rice'},modifiers:[]}]
     };
-    const props={orders:[order],venueId:'v',now:Date.parse(createdAt)+599000,threshold:10,timezone:'UTC',
+    // Order-type tabs only appear once a ticket is not dine-in.
+    const pickUp: StaffOrder={...order,id:'two',dailyNumber:2,items:[],status:'READY',orderType:'Pick up'};
+    const props={orders:[order,pickUp],venueId:'v',now:Date.parse(createdAt)+599000,threshold:10,timezone:'UTC',
         actions:{role:'KITCHEN',claimed:[],pending:[],error:'',act:async()=>{}},online:true,
         loading:false,failed:false,refresh:()=>{},station:'',setStation:()=>{}};
     const view=render(<TicketBoard {...props}/>);
@@ -24,8 +26,12 @@ test('a clock tick updates the late filter without rebuilding item rows', () => 
     expect(screen.getByText('Late · 10:00')).toBeDefined();
     fireEvent.click(screen.getByRole('button',{name:'Delayed 1'}));
     expect(screen.getByRole('article',{name:'KOT #1'})).toBeDefined();
+    expect(screen.queryByRole('article',{name:'KOT #2'})).toBeNull();
     expect(name).toHaveBeenCalledTimes(reads);
     fireEvent.click(screen.getByRole('button',{name:'Delivery 0'}));
     expect(screen.queryByRole('article')).toBeNull();
     expect(screen.getByText('No delivery tickets')).toBeDefined();
+    view.rerender(<TicketBoard {...props} orders={[order]}/>);
+    fireEvent.click(screen.getByRole('button',{name:'All 1'}));
+    expect(screen.queryByRole('button',{name:/Pick up|Delivery|Online/})).toBeNull();
 });

@@ -13,8 +13,8 @@ import {
 } from '@/hooks/useTableRequests';
 
 const LABELS: Record<string, { text: string; icon: typeof Hand }> = {
-    CALL_WAITER: {text: 'Called waiter', icon: Hand},
-    REQUEST_BILL_CASH: {text: 'Wants to pay cash', icon: Banknote},
+    CALL_WAITER: {text: 'is calling a waiter', icon: Hand},
+    REQUEST_BILL_CASH: {text: 'wants to pay in cash', icon: Banknote},
 };
 
 export function TableRequestsPanel({venueId, soundOn = false}: {venueId: string; soundOn?: boolean}) {
@@ -48,39 +48,29 @@ export function TableRequestsPanel({venueId, soundOn = false}: {venueId: string;
     if (requests.length === 0) return null;
 
     return (
-        <div className="border-b border-warning/30 bg-warning/10 px-4 py-2 dark:border-warning/20">
-            <div className="flex flex-wrap gap-2">
-                {requests.map((req) => {
-                    const {text, icon: Icon} = LABELS[req.type];
-                    return (
-                        <div
-                            key={req.id}
-                            className="flex flex-wrap items-center gap-2 rounded-lg border border-warning/40 bg-warning/15 px-3 py-1.5 text-sm text-stone-900"
-                        >
-                            <span className="font-medium">{req.table.label}</span>
-                            <span className="flex items-center gap-1.5">
-                                <Icon className="h-3.5 w-3.5 text-amber-900" aria-hidden/>
-                                {text}
-                            </span>
-                            <span className="text-amber-900">{formatElapsed(req.createdAt)}</span>
+        <section aria-label="Table requests" className="mb-4 divide-y divide-warning/25 overflow-hidden rounded-xl border border-warning/50 bg-[#fdf6e3] dark:divide-warning/15 dark:border-warning/30 dark:bg-[#2f2a1a]">
+            {requests.map((req) => {
+                const {text, icon: Icon} = LABELS[req.type];
+                return (
+                    <div key={req.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 pl-4 pr-2 text-ink dark:text-white">
+                        <Icon className="h-5 w-5 shrink-0 text-warning-ink dark:text-warning" aria-hidden/>
+                        <p className="min-w-[11rem] flex-1 text-base">
+                            <span className="font-semibold">{req.table.label}</span> {text}
+                            <span className="ml-2 text-sm text-warning-ink dark:text-[#f7cf82]">{formatElapsed(req.createdAt)}</span>
+                        </p>
+                        <div className="flex gap-2">
                             {req.status === 'PENDING' && (
-                                <button
-                                    onClick={() => acknowledgeMutation.mutate(req.id)}
-                                    className="min-h-11 rounded bg-amber-800 px-2 text-xs font-medium text-white"
-                                >
-                                    Acknowledge
+                                <button onClick={() => acknowledgeMutation.mutate(req.id)} className="btn-secondary !px-4">
+                                    On my way
                                 </button>
                             )}
-                            <button
-                                onClick={() => resolveMutation.mutate(req.id)}
-                                className="min-h-11 rounded border border-warning/50 px-2 text-xs text-stone-900"
-                            >
-                                Resolve
+                            <button onClick={() => resolveMutation.mutate(req.id)} className="btn-primary !px-4">
+                                Done
                             </button>
                         </div>
-                    );
-                })}
-            </div>
-        </div>
+                    </div>
+                );
+            })}
+        </section>
     );
 }

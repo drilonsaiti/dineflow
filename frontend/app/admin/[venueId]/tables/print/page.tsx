@@ -1,7 +1,11 @@
 'use client';
 
 import {use} from 'react';
-import {useTables} from "@/hooks/useTables";
+import Link from 'next/link';
+import {ArrowLeft} from 'lucide-react';
+import {PageHeader} from '@/components/PageHeader';
+import {useTables} from '@/hooks/useTables';
+import {byLabel} from '@/lib/table-order';
 
 // Printable sheet: browser-native print (Cmd/Ctrl+P) rather than
 // server-generated PDF — every browser can already turn this into a PDF via
@@ -9,30 +13,25 @@ import {useTables} from "@/hooks/useTables";
 // PDF" requirement (section 6) without a heavier server-side PDF pipeline.
 export default function PrintTablesPage({params}: { params: Promise<{ venueId: string }> }) {
     const {venueId} = use(params);
-    const {data: allTables = []} = useTables(venueId, {withQr: true});
-    const tables = allTables.filter((t) => t.isActive);
+    const {data: allTables = [], isPending} = useTables(venueId, {withQr: true});
+    const tables = allTables.filter((t) => t.isActive).sort(byLabel);
 
     return (
-        <div className="min-h-screen bg-canvas p-8 dark:bg-surface-dark print:bg-white">
+        <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8 print:max-w-none print:p-0">
             <div className="mb-6 print:hidden">
-                <button onClick={() => window.print()} className="btn-primary">
-                    Print / Save as PDF
-                </button>
+                <Link href={`/admin/${venueId}/tables`} className="btn-ghost -ml-3 mb-1"><ArrowLeft className="h-4 w-4" aria-hidden/>Tables & QR codes</Link>
+                <PageHeader title="Print QR codes" description="Cut along the borders and put one on each table. Choose “Save as PDF” in the print window to keep a file."
+                    actions={<button onClick={() => window.print()} disabled={isPending} className="btn-primary">Print</button>}/>
             </div>
-            <div className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 sm:gap-6 print:grid-cols-3 print:gap-4">
                 {tables.map((table) => (
-                    <div
-                        key={table.id}
-                        className="flex flex-col items-center break-inside-avoid rounded-lg border border-gray-300 p-6 text-center dark:border-gray-700"
-                    >
-                        <img src={table.qrDataUrl} alt={table.label} className="h-40 w-40"/>
-                        <p className="mt-3 text-lg font-semibold text-ink dark:text-white print:text-black">{table.label}</p>
-                        {table.area && <p className="text-sm text-muted print:text-gray-600">{table.area.name}</p>}
-                        <p className="mt-1 text-xs text-muted-soft print:text-gray-500">Scan to order</p>
+                    <div key={table.id} className="flex break-inside-avoid flex-col items-center rounded-xl border border-gray-300 bg-white p-4 text-center text-black sm:p-6">
+                        <img src={table.qrDataUrl} alt={`QR code for ${table.label}`} className="aspect-square w-full max-w-[176px]"/>
+                        <p className="mt-3 text-lg font-semibold">{table.label}</p>
+                        <p className="mt-0.5 text-sm text-gray-600">Scan to see the menu and order</p>
                     </div>
                 ))}
             </div>
         </div>
     );
-
 }

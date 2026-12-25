@@ -3,13 +3,13 @@
 import {createContext, ReactNode, useContext, useState} from 'react';
 import {useParams, usePathname} from 'next/navigation';
 import Link from 'next/link';
-import {Globe, Receipt} from 'lucide-react';
+import {ChevronRight, Globe, Moon, ReceiptText, Sun} from 'lucide-react';
 
 import {formatCents} from '@/lib/money';
 import {CartProvider, useCart} from '@/components/CartContext';
-import {HeaderCartLink} from '@/components/HeadCartLink';
 import {VisitPairing} from '@/components/VisitPairing';
-import {ThemeToggle} from '@/components/ThemeToggle';
+import {useTheme} from '@/components/ThemeProvider';
+import {brandColors} from '@/lib/brand';
 import {useOnlineStatus} from '@/lib/online-status';
 import {useTableInfo} from '@/hooks/useTableInfo';
 import {ApiError} from '@/lib/api';
@@ -131,6 +131,7 @@ function TableLayoutContent({
 }) {
     const online = useOnlineStatus();
     const t = useTranslations();
+    const {theme} = useTheme();
 
     const pathname = usePathname();
     const {data: info, error, refetch} = useTableInfo(token);
@@ -144,11 +145,15 @@ function TableLayoutContent({
 
     if (!info) {
         return (
-            <div className="flex min-h-screen items-center justify-center text-muted-soft">
-                {t('menu.loading')}
+            <div role="status" aria-label={t('menu.loading')} className="min-h-screen bg-canvas dark:bg-surface-dark">
+                <div className="h-[72px] bg-surface-strong motion-safe:animate-pulse dark:bg-white/10"/>
+                <div className="mx-auto max-w-5xl space-y-4 p-4 md:p-6">{[0, 1, 2, 3].map(i => <div key={i} className="h-24 rounded-2xl bg-surface-card motion-safe:animate-pulse dark:bg-white/5"/>)}</div>
             </div>
         );
     }
+
+    const brand = brandColors(info.venue.brandColor, theme === 'dark');
+    const menuPath = `/r/${venueSlug}/t/${token}`;
 
     return (
         <VenueCurrencyContext.Provider value={info.venue.currency}>
@@ -163,94 +168,39 @@ function TableLayoutContent({
                 >
                     <CartProvider token={token}>
                         <div
-                            className="min-h-screen bg-canvas pb-24 dark:bg-surface-dark"
-                            style={
-                                {
-                                    '--brand-color':
-                                        info.venue.brandColor ?? '#EA580CFF',
-                                } as React.CSSProperties
-                            }
+                            className="flex min-h-screen flex-col bg-canvas dark:bg-surface-dark"
+                            style={{'--brand-color': brand.color, '--brand-ink': brand.ink} as React.CSSProperties}
                         >
-                            <header
-                                className="sticky top-0 z-10 flex items-center justify-between px-4 py-3 text-white shadow-elevated"
-                                style={{
-                                    backgroundColor: 'var(--brand-color)',
-                                }}
-                            >
-                                <Link
-                                    href={`/r/${venueSlug}/t/${token}`}
-                                    className="flex min-w-0 items-center gap-3"
-                                >
-                                    {info.venue.logoUrl && (
-                                        <img
-                                            src={info.venue.logoUrl}
-                                            alt=""
-                                            width={32}
-                                            height={32}
-                                            className="h-8 w-8 rounded-full object-cover"
-                                        />
-                                    )}
-
-                                    <div className="min-w-0">
-                                        <p className="truncate text-sm font-semibold leading-tight">
-                                            {info.venue.name}
-                                        </p>
-
-                                        <p className="truncate text-xs leading-tight opacity-90">
-                                            {t('menu.orderingFor', {
-                                                table: info.table.label,
-                                            })}
-
-                                            {info.area
-                                                ? ` · ${info.area.name}`
-                                                : ''}
-                                        </p>
-                                    </div>
-                                </Link>
-
-                                <div className="flex shrink-0 items-center gap-1.5">
-                                    <HeaderLanguageSelector />
-
-                                    <ThemeToggle />
-
-                                    <HeaderCartLink
-                                        venueSlug={venueSlug}
-                                        token={token}
-                                        info={info}
-                                    />
-
-                                    <Link
-                                        href={`/r/${venueSlug}/t/${token}/tab`}
-                                        className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white"
-                                        aria-label={t('tab.title')}
-                                    >
-                                        <Receipt
-                                            className="h-5 w-5"
-                                            aria-hidden
-                                        />
+                            {/* Scrolls away on purpose: on a phone the category bar needs the top edge. */}
+                            <header style={{backgroundColor: 'var(--brand-color)', color: 'var(--brand-ink)'}}>
+                                <div className="mx-auto flex min-h-[72px] max-w-5xl items-center gap-2 py-3 pl-4 pr-2 md:px-6">
+                                    <Link href={menuPath} className="flex min-w-0 flex-1 items-center gap-3">
+                                        {info.venue.logoUrl && <img src={info.venue.logoUrl} alt="" width={44} height={44} className="h-11 w-11 shrink-0 rounded-xl bg-white object-contain"/>}
+                                        <span className="min-w-0">
+                                            <span className="block truncate font-display text-lg font-semibold leading-6">{info.venue.name}</span>
+                                            <span className="block truncate text-sm leading-5 opacity-90">{info.table.label}{info.area ? `, ${info.area.name}` : ''}</span>
+                                        </span>
                                     </Link>
+                                    <HeaderLanguageSelector/>
+                                    {info.paired && <Link href={`${menuPath}/tab`} aria-label={t('tab.title')} title={t('tab.title')} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-black/10">
+                                        <ReceiptText className="h-5 w-5" aria-hidden/>
+                                    </Link>}
                                 </div>
                             </header>
 
                             {!online && (
-                                <div
-                                    role="status"
-                                    className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-800"
-                                >
+                                <div role="status" className="bg-[#fdf1d6] px-4 py-2.5 text-center text-sm text-warning-ink">
                                     {t('offline.banner')}
                                 </div>
                             )}
 
-                            <main className="mx-auto max-w-2xl">
+                            <main className={`mx-auto w-full flex-1 ${pathname === menuPath ? 'max-w-5xl' : 'max-w-xl'}`}>
                                 {!info.paired && <VisitPairing token={token}/>}
-                                {(info.paired || pathname === `/r/${venueSlug}/t/${token}`) && children}
+                                {(info.paired || pathname === menuPath) && children}
                             </main>
 
-                            <CartBar
-                                venueSlug={venueSlug}
-                                token={token}
-                                currency={info.venue.currency}
-                            />
+                            <GuestThemeToggle/>
+                            <CartBar venueSlug={venueSlug} token={token} currency={info.venue.currency}/>
                         </div>
                     </CartProvider>
                 </VenueLanguagesContext.Provider>
@@ -259,92 +209,53 @@ function TableLayoutContent({
     );
 }
 
+function GuestThemeToggle() {
+    const {theme, toggleTheme} = useTheme();
+    const t = useTranslations('common');
+    const dark = theme === 'dark';
+    const Icon = dark ? Sun : Moon;
+    return <footer className="flex justify-center px-4 py-6">
+        <button type="button" onClick={toggleTheme} className="btn-ghost text-muted"><Icon className="h-4 w-4" aria-hidden/>{dark ? t('lightMode') : t('darkMode')}</button>
+    </footer>;
+}
+
 function HeaderLanguageSelector() {
     const {lang, setLang} = useCustomerLang();
-    const supportedLanguages = useVenueLanguagesPublic();
+    const t = useTranslations('common');
+    const codes = useVenueLanguagesPublic().filter(code => code !== 'en');
+    if (codes.length === 0) return null;
 
     return (
-        <Select
-            value={lang || 'en'}
-            onValueChange={(value) => {
-                setLang(value === 'en' ? '' : value);
-            }}
-        >
-            <SelectTrigger
-                aria-label="Language"
-                className="h-11 w-auto min-w-[48px] gap-1 border-0 bg-white/15 px-2 text-white shadow-none hover:bg-white/20 focus:ring-0"
-            >
-                <Globe className="h-4 w-4 shrink-0" aria-hidden />
-
-                <SelectValue />
+        <Select value={lang || 'en'} onValueChange={(value) => setLang(value === 'en' ? '' : value)}>
+            <SelectTrigger aria-label={t('language')} className="!w-auto shrink-0 !gap-1.5 !border-0 !bg-transparent !px-2.5 !text-sm font-medium !text-inherit !shadow-none hover:!bg-black/10 focus-visible:!ring-current">
+                <Globe className="h-[18px] w-[18px] shrink-0" aria-hidden/>
+                <SelectValue>{(lang || 'en').toUpperCase()}</SelectValue>
             </SelectTrigger>
-
-            <SelectContent>
-                <SelectItem value="en">
-                    EN
-                </SelectItem>
-
-                {supportedLanguages
-                    .filter((code) => code !== 'en')
-                    .map((code) => {
-                        const label =
-                            AVAILABLE_LANGUAGES.find(
-                                (language) => language.code === code,
-                            )?.code.toUpperCase() ?? code.toUpperCase();
-
-                        return (
-                            <SelectItem
-                                key={code}
-                                value={code}
-                            >
-                                {label}
-                            </SelectItem>
-                        );
-                    })}
+            <SelectContent align="end">
+                <SelectItem value="en">English</SelectItem>
+                {codes.map((code) => <SelectItem key={code} value={code}>{AVAILABLE_LANGUAGES.find((language) => language.code === code)?.native ?? code.toUpperCase()}</SelectItem>)}
             </SelectContent>
         </Select>
     );
 }
 
-function CartBar({
-                     venueSlug,
-                     token,
-                     currency,
-                 }: {
-    venueSlug: string;
-    token: string;
-    currency: string;
-}) {
+/** Sticks to the bottom of the page while there is something in the cart. */
+function CartBar({venueSlug, token, currency}: {venueSlug: string; token: string; currency: string}) {
     const {count, subtotalCents} = useCart();
     const pathname = usePathname();
     const t = useTranslations('cart');
 
-    const onCartPage = pathname?.endsWith('/cart');
-
-    if (count === 0 || onCartPage) {
-        return null;
-    }
+    if (count === 0 || pathname?.endsWith('/cart')) return null;
 
     return (
-        <Link
-            href={`/r/${venueSlug}/t/${token}/cart`}
-            aria-live="polite"
-            className="fixed inset-x-0 bottom-0 z-20 px-4 py-3 text-white shadow-[0_-2px_10px_rgba(0,0,0,0.15)]"
-            style={{
-                backgroundColor: 'var(--brand-color)',
-            }}
-        >
-            <div className="mx-auto flex min-h-[44px] max-w-2xl items-center justify-between">
-                <span className="font-medium">
-                    {count === 1
-                        ? t('viewCartOne', {count})
-                        : t('viewCartMany', {count})}
+        <div aria-live="polite" className="sticky bottom-0 z-20 border-t border-hairline bg-canvas px-4 pt-3 dark:border-white/10 dark:bg-surface-dark" style={{paddingBottom: 'max(.75rem, env(safe-area-inset-bottom))'}}>
+            <Link href={`/r/${venueSlug}/t/${token}/cart`} className="btn-brand mx-auto !flex max-w-xl justify-between !px-4" aria-label={`${t('viewCart')}, ${count}, ${formatCents(subtotalCents, currency)}`}>
+                <span className="flex items-center gap-3">
+                    <span className="flex h-7 min-w-7 items-center justify-center rounded-lg px-2 text-sm" style={{backgroundColor: 'color-mix(in srgb, var(--brand-ink) 18%, transparent)'}}>{count}</span>
+                    {t('viewCart')}
                 </span>
-
-                <span className="font-semibold">
-                    {formatCents(subtotalCents, currency)}
-                </span>
-            </div>
-        </Link>
+                <span className="flex items-center gap-1.5">{formatCents(subtotalCents, currency)}<ChevronRight className="h-5 w-5" aria-hidden/></span>
+            </Link>
+        </div>
     );
 }

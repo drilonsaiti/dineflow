@@ -2,8 +2,9 @@
 
 import {useEffect, useRef, useState} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {Bell, BellRing, Check, Clock3, Volume2, VolumeX} from 'lucide-react';
+import {Bell, BellRing, Volume2, VolumeX} from 'lucide-react';
 import {useRouter} from 'next/navigation';
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/Popover';
 import {api} from '@/lib/api';
 
 type StaffNotification = {id: string; kind: string; title: string; message: string; link?: string | null; createdAt: string; readAt?: string | null};
@@ -31,10 +32,10 @@ function playChime() {
     window.setTimeout(() => void context.close(), 800);
 }
 
-export function StaffNotificationCenter({venueId}: {venueId: string}) {
-    const router = useRouter();
+/** Polls for team notifications and plays the chime. Call it once per page: the
+ * bell can appear in more than one place, the sound must not. */
+export function useStaffNotifications(venueId: string) {
     const queryClient = useQueryClient();
-    const [open, setOpen] = useState(false);
     const [soundEnabled, setSoundEnabled] = useState(false);
     const seenIds = useRef<Set<string> | null>(null);
     const {data: notifications = []} = useQuery({
@@ -75,29 +76,60 @@ export function StaffNotificationCenter({venueId}: {venueId: string}) {
         if (next) playChime();
     }
 
+    return {
+        notifications,
+        soundEnabled,
+        toggleSound,
+        markRead: (id: string) => readMutation.mutate(id),
+        unreadCount: notifications.filter(item => !item.readAt).length,
+    };
+}
+
+/** The bell and its list, for the sidebar (`dark`) or the top bar. */
+export function StaffNotificationBell({feed, variant}: {feed: ReturnType<typeof useStaffNotifications>; variant: 'dark' | 'light'}) {
+    const router = useRouter();
+    const [open, setOpen] = useState(false);
+    const {notifications, soundEnabled, toggleSound, markRead, unreadCount} = feed;
+
     async function enableDesktopAlerts() {
         if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
     }
 
     function openNotification(item: StaffNotification) {
-        if (!item.readAt) readMutation.mutate(item.id);
+        if (!item.readAt) markRead(item.id);
         setOpen(false);
         if (item.link) router.push(item.link);
     }
 
-    const unreadCount = notifications.filter(item => !item.readAt).length;
-    return <div className="fixed right-3 top-[4.25rem] z-30 lg:right-5 lg:top-5">
-        <button onClick={() => setOpen(value => !value)} aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`} aria-expanded={open} className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-hairline bg-canvas/95 text-ink shadow-elevated backdrop-blur transition hover:border-primary/40 dark:border-white/10 dark:bg-surface-dark-elevated dark:text-white">
-            {unreadCount ? <BellRing className="h-5 w-5"/> : <Bell className="h-5 w-5"/>}
-            {unreadCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#e6573f] px-1 text-[10px] font-bold text-white">{unreadCount > 9 ? '9+' : unreadCount}</span>}
-        </button>
-        {open && <section aria-label="Notifications" className="absolute right-0 mt-2 w-[min(92vw,380px)] overflow-hidden rounded-2xl border border-hairline bg-canvas shadow-2xl dark:border-white/10 dark:bg-surface-dark-elevated">
-            <div className="flex items-center justify-between border-b border-hairline px-4 py-3 dark:border-white/10"><div><h2 className="text-sm font-semibold">Notifications</h2><p className="text-[11px] text-muted">Shift assignments and team offers</p></div><button onClick={toggleSound} title={soundEnabled ? 'Turn sound off' : 'Turn sound on'} className={`rounded-lg p-2 ${soundEnabled ? 'text-primary' : 'text-muted hover:text-ink dark:hover:text-white'}`}>{soundEnabled ? <Volume2 className="h-4 w-4"/> : <VolumeX className="h-4 w-4"/>}</button></div>
-            <div className="max-h-[55vh] divide-y divide-hairline overflow-auto dark:divide-white/10">
-                {notifications.length === 0 && <div className="px-5 py-10 text-center"><Bell className="mx-auto h-7 w-7 text-muted-soft"/><p className="mt-2 text-sm font-medium">You’re all caught up</p><p className="mt-1 text-xs text-muted">New team updates will show here.</p></div>}
-                {notifications.map(item => <button key={item.id} onClick={() => openNotification(item)} className={`flex w-full gap-3 px-4 py-3.5 text-left transition hover:bg-surface-soft dark:hover:bg-white/[.04] ${!item.readAt ? 'bg-primary/[.045]' : ''}`}><span className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${!item.readAt ? 'bg-primary/15 text-primary' : 'bg-surface-soft text-muted dark:bg-white/[.07]'}`}>{item.readAt ? <Check className="h-4 w-4"/> : <BellRing className="h-4 w-4"/>}</span><span className="min-w-0 flex-1"><span className="flex items-start justify-between gap-2"><span className="text-xs font-semibold">{item.title}</span>{!item.readAt && <i className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary"/>}</span><span className="mt-1 block text-xs leading-5 text-muted">{item.message}</span><span className="mt-1.5 flex items-center gap-1 text-[10px] text-muted-soft"><Clock3 className="h-3 w-3"/>{new Date(item.createdAt).toLocaleString()}</span></span></button>)}
+    return <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger
+            aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+            className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors ${variant === 'dark'
+                ? 'text-gray-300 hover:bg-white/10 hover:text-white data-[state=open]:bg-white/10'
+                : 'text-ink hover:bg-surface-card data-[state=open]:bg-surface-card dark:text-white dark:hover:bg-white/10 dark:data-[state=open]:bg-white/10'}`}
+        >
+            {unreadCount ? <BellRing className="h-5 w-5" aria-hidden/> : <Bell className="h-5 w-5" aria-hidden/>}
+            {unreadCount > 0 && <span className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-error px-1 text-[11px] font-semibold leading-none text-white">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+        </PopoverTrigger>
+        <PopoverContent align={variant === 'dark' ? 'start' : 'end'} aria-label="Notifications" className="w-[min(calc(100vw-1.5rem),380px)] overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b border-hairline py-2 pl-4 pr-2 dark:border-white/10">
+                <h2 className="text-base">Notifications</h2>
+                <button onClick={toggleSound} aria-pressed={soundEnabled} aria-label="Notification sound" title={soundEnabled ? 'Turn sound off' : 'Turn sound on'} className="icon-btn">
+                    {soundEnabled ? <Volume2 className="h-[18px] w-[18px]" aria-hidden/> : <VolumeX className="h-[18px] w-[18px]" aria-hidden/>}
+                </button>
             </div>
-            {typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'granted' && <button onClick={enableDesktopAlerts} className="w-full border-t border-hairline px-4 py-3 text-left text-xs font-semibold text-primary hover:bg-primary/[.04] dark:border-white/10">Enable desktop alerts</button>}
-        </section>}
-    </div>;
+            <div className="max-h-[min(55vh,26rem)] divide-y divide-hairline-soft overflow-auto overscroll-contain dark:divide-white/10">
+                {notifications.length === 0 && <div className="px-5 py-10 text-center"><p className="text-sm font-medium text-ink dark:text-white">Nothing new</p><p className="mt-1 text-sm text-muted">Shift changes and offers from your team show up here.</p></div>}
+                {notifications.map(item => <button key={item.id} onClick={() => openNotification(item)} className="flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-soft dark:hover:bg-white/[.04]">
+                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${item.readAt ? 'bg-transparent' : 'bg-primary dark:bg-lime'}`}><span className="sr-only">{item.readAt ? '' : 'Unread'}</span></span>
+                    <span className="min-w-0 flex-1">
+                        <span className={`block text-sm text-ink dark:text-white ${item.readAt ? '' : 'font-semibold'}`}>{item.title}</span>
+                        <span className="mt-0.5 block text-sm text-muted">{item.message}</span>
+                        <span className="mt-1 block text-xs text-muted-soft">{new Date(item.createdAt).toLocaleString([], {dateStyle: 'medium', timeStyle: 'short'})}</span>
+                    </span>
+                </button>)}
+            </div>
+            {typeof window !== 'undefined' && 'Notification' in window && Notification.permission !== 'granted' && <button onClick={enableDesktopAlerts} className="min-h-11 w-full border-t border-hairline px-4 text-left text-sm font-medium text-primary-active hover:bg-surface-soft dark:border-white/10 dark:text-lime dark:hover:bg-white/5">Turn on desktop alerts</button>}
+        </PopoverContent>
+    </Popover>;
 }

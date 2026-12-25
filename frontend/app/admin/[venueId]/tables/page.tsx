@@ -2,6 +2,7 @@
 
 import {use, useState} from 'react';
 import Link from 'next/link';
+import {Ellipsis, Plus} from 'lucide-react';
 import {
     useAreas,
     useCreateArea,
@@ -13,8 +14,13 @@ import {
 } from '@/hooks/useTables';
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/Select';
 import {ConfirmDialog} from '@/components/ui/ConfirmDialog';
+import {DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger} from '@/components/ui/DropdownMenu';
+import {PageHeader, PageLoading} from '@/components/PageHeader';
+import {groupByArea} from '@/lib/table-order';
 import {useToast} from '@/components/ui/Toast';
 import {api} from '@/lib/api';
+
+const NO_AREA = 'none';
 
 export default function TablesAdminPage({params}: { params: Promise<{ venueId: string }> }) {
     const {venueId} = use(params);
@@ -29,8 +35,9 @@ export default function TablesAdminPage({params}: { params: Promise<{ venueId: s
     const showToast = useToast();
 
     const [newLabel, setNewLabel] = useState('');
-    const [newAreaId, setNewAreaId] = useState('');
+    const [newAreaId, setNewAreaId] = useState(NO_AREA);
     const [newAreaName, setNewAreaName] = useState('');
+    const [addingArea, setAddingArea] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
     const [confirmDeactivate, setConfirmDeactivate] = useState<string | null>(null);
     const [confirmRegenerate, setConfirmRegenerate] = useState<string | null>(null);
@@ -54,9 +61,9 @@ export default function TablesAdminPage({params}: { params: Promise<{ venueId: s
         if (!newLabel.trim()) return;
         setCreateError(null);
         try {
-            await createTableMutation.mutateAsync({label: newLabel, areaId: newAreaId || undefined});
+            await createTableMutation.mutateAsync({label: newLabel, areaId: newAreaId === NO_AREA ? undefined : newAreaId});
             setNewLabel('');
-            showToast('Table created', 'success');
+            showToast('Table added', 'success');
         } catch (err: any) {
             setCreateError(err.message);
         }
@@ -67,115 +74,92 @@ export default function TablesAdminPage({params}: { params: Promise<{ venueId: s
         if (!newAreaName.trim()) return;
         await createAreaMutation.mutateAsync(newAreaName);
         setNewAreaName('');
-        showToast('Area created', 'success');
+        setAddingArea(false);
+        showToast('Area added', 'success');
     }
 
-    if (isLoading) return <div className="p-8 text-muted-soft">Loading tables…</div>;
+    if (isLoading) return <PageLoading label="Loading tables"/>;
+
+    const groups = groupByArea(tables);
 
     return (
-        <div className="mx-auto max-w-7xl space-y-7 p-4 sm:p-6 lg:p-8">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-                <div><p className="text-sm font-medium text-muted">Floor setup</p><h1 className="mt-1 text-3xl">Tables & QR codes</h1><p className="mt-1 text-sm text-muted">Create table links, organize your floor, and print guest-ready QR codes.</p></div>
-                <div className="flex flex-wrap gap-2">
-                    <button onClick={() => download(`/venues/${venueId}/tables/qr-bulk.zip`, 'qr-codes.zip')} className="btn-secondary">
-                        Download all (.zip)
-                    </button>
-                    <Link href={`/admin/${venueId}/tables/print`} className="btn-primary">
-                        Printable sheet
-                    </Link>
-                </div>
-            </div>
+        <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
+            <PageHeader
+                title="Tables & QR codes"
+                description="Each table has its own QR code. Guests scan it to open the menu and order."
+                actions={tables.length > 0 && <>
+                    <button onClick={() => download(`/venues/${venueId}/tables/qr-bulk.zip`, 'qr-codes.zip')} className="btn-secondary">Download all</button>
+                    <Link href={`/admin/${venueId}/tables/print`} className="btn-primary">Print QR codes</Link>
+                </>}
+            />
 
-            <form onSubmit={createArea}
-                  className="card flex flex-wrap items-end gap-3">
-                <div className="flex-1">
-                    <label className="block text-xs font-medium text-muted">New area (optional grouping)</label>
-                    <input
-                        className="input mt-1"
-                        value={newAreaName}
-                        onChange={(e) => setNewAreaName(e.target.value)}
-                        placeholder="Patio, Bar, Indoor…"
-                    />
-                </div>
-                <button type="submit" disabled={createAreaMutation.isPending} className="btn-secondary">
-                    {createAreaMutation.isPending ? 'Adding…' : 'Add area'}
-                </button>
-            </form>
-
-            <form onSubmit={createTable}
-                  className="card flex flex-wrap items-end gap-3">
-                <div className="flex-1 min-w-[160px]">
-                    <label className="block text-xs font-medium text-muted">Table label</label>
-                    <input
-                        className="input mt-1"
-                        value={newLabel}
-                        onChange={(e) => setNewLabel(e.target.value)}
-                        placeholder="Table 4"
-                    />
-                </div>
-                <div className="min-w-[160px]">
-                    <label className="block text-xs font-medium text-muted">Area (optional)</label>
-                    <Select value={newAreaId} onValueChange={setNewAreaId}>
-                        <SelectTrigger className="mt-1">
-                            <SelectValue placeholder="No area"/>
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="">No area</SelectItem>
-                            {areas.map((a) => (
-                                <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <button type="submit" disabled={createTableMutation.isPending} className="btn-primary">
-                    {createTableMutation.isPending ? 'Adding…' : 'Add table'}
-                </button>
-                {createError && <p className="w-full text-sm text-error">{createError}</p>}
-            </form>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {tables.map((table) => (
-                    <div
-                        key={table.id}
-                        className={`rounded-2xl border p-5 shadow-sm transition-shadow hover:shadow-md dark:border-white/[0.09] dark:bg-surface-dark-elevated ${
-                            table.isActive ? 'border-hairline bg-canvas' : 'border-hairline bg-surface-card opacity-60'
-                        }`}
-                    >
-                        <div className="flex items-start justify-between gap-3">
-                            <div>
-                                <p className="font-medium text-ink dark:text-white">{table.label}</p>
-                                {table.area && <p className="text-xs text-muted">{table.area.name}</p>}
-                                {!table.isActive && <p className="text-xs text-error">Inactive</p>}
-                            </div>
-                            <img src={table.qrDataUrl} alt={`QR for ${table.label}`} className="h-24 w-24 rounded-lg bg-white p-1.5 shadow-sm"/>
-                        </div>
-                        <div className="mt-3 flex flex-wrap gap-3 text-xs">
-                            <button onClick={() => download(`/venues/${venueId}/tables/${table.id}/qr.png`, `${table.label}.png`)}
-                               className="font-medium text-ink hover:underline dark:text-white">PNG</button>
-                            <button onClick={() => download(`/venues/${venueId}/tables/${table.id}/qr.svg`, `${table.label}.svg`)}
-                               className="font-medium text-ink hover:underline dark:text-white">SVG</button>
-                            <button className="font-medium text-ink hover:underline dark:text-white"
-                                    onClick={() => setConfirmRegenerate(table.id)}>Regenerate
-                            </button>
-                            {table.isActive ? (
-                                <button className="font-medium text-error hover:underline"
-                                        onClick={() => setConfirmDeactivate(table.id)}>Deactivate</button>
-                            ) : (
-                                <button className="font-medium text-success hover:underline"
-                                        onClick={() => reactivateMutation.mutate(table.id)}>Reactivate</button>
-                            )}
-                        </div>
+            <section className="card !p-4 sm:!p-5">
+                <form onSubmit={createTable} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_auto] sm:items-end">
+                    <div>
+                        <label htmlFor="table-label" className="field-label">New table</label>
+                        <input id="table-label" className="input" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Table 4"/>
                     </div>
-                ))}
-                {tables.length === 0 && <p className="text-muted">No tables yet — add one above.</p>}
-            </div>
+                    <div>
+                        <label htmlFor="table-area" className="field-label">Area</label>
+                        <Select value={newAreaId} onValueChange={setNewAreaId}>
+                            <SelectTrigger id="table-area"><SelectValue/></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={NO_AREA}>No area</SelectItem>
+                                {areas.map((a) => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <button type="submit" disabled={createTableMutation.isPending || !newLabel.trim()} className="btn-primary">
+                        {createTableMutation.isPending ? 'Adding…' : 'Add table'}
+                    </button>
+                    {createError && <p role="alert" className="text-sm text-error sm:col-span-3">{createError}</p>}
+                </form>
+                {addingArea
+                    ? <form onSubmit={createArea} className="mt-4 flex flex-wrap items-end gap-3 border-t border-hairline-soft pt-4 dark:border-white/10">
+                        <div className="min-w-[12rem] flex-1 sm:max-w-xs">
+                            <label htmlFor="area-name" className="field-label">New area</label>
+                            <input id="area-name" autoFocus className="input" value={newAreaName} onChange={(e) => setNewAreaName(e.target.value)} placeholder="Terrace, bar, garden…"/>
+                        </div>
+                        <button type="submit" disabled={createAreaMutation.isPending || !newAreaName.trim()} className="btn-secondary">{createAreaMutation.isPending ? 'Adding…' : 'Add area'}</button>
+                        <button type="button" onClick={() => setAddingArea(false)} className="btn-ghost">Cancel</button>
+                    </form>
+                    : <button onClick={() => setAddingArea(true)} className="btn-ghost -mb-2 -ml-3 mt-1 text-primary-active dark:text-lime"><Plus className="h-4 w-4" aria-hidden/>Add an area</button>}
+            </section>
+
+            {tables.length === 0 && <div className="rounded-xl border border-dashed border-hairline px-6 py-14 text-center dark:border-white/15"><p className="font-medium text-ink dark:text-white">No tables yet</p><p className="mt-1 text-sm text-muted">Add your first table above to get its QR code.</p></div>}
+
+            {groups.map((group) => <section key={group.id} aria-label={group.name ?? 'Tables without an area'}>
+                {(groups.length > 1 || group.name) && <h2 className="mb-3 text-base">{group.name ?? 'No area'} <span className="font-normal text-muted">{group.tables.length}</span></h2>}
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                    {group.tables.map((table) => (
+                        <li key={table.id} className="card flex items-center gap-4 !p-3">
+                            <img src={table.qrDataUrl} alt={`QR code for ${table.label}`} width={88} height={88} className={`h-[88px] w-[88px] shrink-0 rounded-lg bg-white p-1 ${table.isActive ? '' : 'opacity-30'}`}/>
+                            <div className="min-w-0 flex-1">
+                                <p className="truncate font-semibold text-ink dark:text-white">{table.label}</p>
+                                {table.isActive
+                                    ? <button onClick={() => download(`/venues/${venueId}/tables/${table.id}/qr.png`, `${table.label}.png`)} className="btn-ghost -ml-3 text-primary-active dark:text-lime">Download</button>
+                                    : <><p className="text-sm text-muted">Turned off</p><button onClick={() => reactivateMutation.mutate(table.id)} className="btn-ghost -ml-3 text-primary-active dark:text-lime">Turn on</button></>}
+                            </div>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger className="icon-btn self-start" aria-label={`More for ${table.label}`}><Ellipsis className="h-5 w-5" aria-hidden/></DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem onSelect={() => download(`/venues/${venueId}/tables/${table.id}/qr.png`, `${table.label}.png`)}>Download as PNG</DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => download(`/venues/${venueId}/tables/${table.id}/qr.svg`, `${table.label}.svg`)}>Download as SVG</DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => setConfirmRegenerate(table.id)}>Make a new QR code</DropdownMenuItem>
+                                    {table.isActive && <DropdownMenuItem className="!text-error dark:!text-[#ffaba1]" onSelect={() => setConfirmDeactivate(table.id)}>Turn off table</DropdownMenuItem>}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </li>
+                    ))}
+                </ul>
+            </section>)}
 
             <ConfirmDialog
                 open={!!confirmDeactivate}
                 onOpenChange={(open) => !open && setConfirmDeactivate(null)}
-                title="Deactivate this table?"
-                description="Its QR code stops working. Order history is kept."
-                confirmLabel="Deactivate"
+                title="Turn off this table?"
+                description="Guests can no longer order with its QR code. You can turn it on again at any time, and past orders are kept."
+                confirmLabel="Turn off"
                 danger
                 onConfirm={() => {
                     if (confirmDeactivate) deactivateMutation.mutate(confirmDeactivate);
@@ -185,9 +169,9 @@ export default function TablesAdminPage({params}: { params: Promise<{ venueId: s
             <ConfirmDialog
                 open={!!confirmRegenerate}
                 onOpenChange={(open) => !open && setConfirmRegenerate(null)}
-                title="Regenerate QR code?"
-                description="Any previously printed code will stop working."
-                confirmLabel="Regenerate"
+                title="Make a new QR code?"
+                description="The printed code on this table stops working straight away. You will need to print the new one."
+                confirmLabel="Make new code"
                 danger
                 onConfirm={() => {
                     if (confirmRegenerate) regenerateMutation.mutate(confirmRegenerate);

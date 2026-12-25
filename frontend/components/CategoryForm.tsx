@@ -31,31 +31,27 @@ export function CategoryForm({venueId, onCreated}: { venueId: string; onCreated?
     }
 
     return (
-        <form onSubmit={submit}
-              className="flex flex-wrap items-end gap-3 rounded-xl border border-dashed border-hairline p-4 dark:border-gray-700">
-            <div className="flex-1 min-w-[160px]">
-                <label className="block text-xs font-medium text-muted">Category name</label>
-                <input className="input mt-1" value={name} onChange={(e) => setName(e.target.value)}
-                       placeholder="Starters"/>
-            </div>
-            <div className="flex-1 min-w-[160px]">
-                <label className="block text-xs font-medium text-muted">Description (optional)</label>
-                <input className="input mt-1" value={description} onChange={(e) => setDescription(e.target.value)}/>
+        <form onSubmit={submit} className="card grid gap-4 !p-4 sm:grid-cols-2 sm:!p-5 lg:grid-cols-[1fr_1.4fr_11rem_auto] lg:items-end">
+            <div>
+                <label htmlFor="category-name" className="field-label">Category name</label>
+                <input id="category-name" autoFocus className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Starters"/>
             </div>
             <div>
-                <label className="block text-xs font-medium text-muted">Station (optional)</label>
-                <Select value={station} onValueChange={(v) => setStation(v === 'all' ? '' : v)}>
-                    <SelectTrigger className="mt-1 w-36">
-                        <SelectValue placeholder="All stations"/>
-                    </SelectTrigger>
+                <label htmlFor="category-description" className="field-label">Description <span className="font-normal text-muted">(optional)</span></label>
+                <input id="category-description" className="input" value={description} onChange={(e) => setDescription(e.target.value)}/>
+            </div>
+            <div>
+                <label htmlFor="category-station" className="field-label">Prepared in</label>
+                <Select value={station || 'all'} onValueChange={(v) => setStation(v === 'all' ? '' : v)}>
+                    <SelectTrigger id="category-station"><SelectValue/></SelectTrigger>
                     <SelectContent>
-                        <SelectItem value="all">All stations</SelectItem>
+                        <SelectItem value="all">Any station</SelectItem>
                         <SelectItem value="kitchen">Kitchen</SelectItem>
                         <SelectItem value="bar">Bar</SelectItem>
                     </SelectContent>
                 </Select>
             </div>
-            <button type="submit" disabled={createMutation.isPending} className="btn-primary">
+            <button type="submit" disabled={createMutation.isPending || !name.trim()} className="btn-primary">
                 {createMutation.isPending ? 'Adding…' : 'Add category'}
             </button>
         </form>

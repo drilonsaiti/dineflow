@@ -37,45 +37,32 @@ export function TagManager({venueId, onChange}: { venueId: string; onChange?: ()
     }
 
     return (
-        <div className="rounded-xl border border-dashed border-hairline p-4 dark:border-gray-700">
-            <p className="text-sm font-medium text-ink dark:text-white">Tags (dietary, allergens, etc.)</p>
-            <form onSubmit={addTag} className="mt-2 flex flex-wrap items-end gap-2">
-                <input
-                    className="input"
-                    placeholder="e.g. Vegetarian, Gluten-free, Spicy"
-                    value={label}
-                    onChange={(e) => setLabel(e.target.value)}
-                />
+        <section aria-label="Labels" className="card !p-4 sm:!p-5">
+            <h2 className="text-base">Labels</h2>
+            <p className="mt-0.5 text-sm text-muted">Guests filter the menu with these, for example vegetarian or gluten-free.</p>
+            <div className="mt-3 flex flex-wrap gap-2">
+                {tags.map((tag) => (
+                    <span key={tag.id} className="flex items-center rounded-lg bg-surface-card pl-3 text-sm text-ink dark:bg-white/10 dark:text-white">
+                        {tag.label}
+                        <button onClick={() => removeTag(tag.id)} className="flex h-10 w-10 items-center justify-center text-muted hover:text-error dark:text-gray-300" aria-label={`Delete ${tag.label}`}>
+                            <X className="h-4 w-4" aria-hidden/>
+                        </button>
+                    </span>
+                ))}
+                {tags.length === 0 && <p className="text-sm text-muted">No labels yet.</p>}
+            </div>
+            <form onSubmit={addTag} className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,20rem)_9rem_auto] sm:justify-start">
+                <input aria-label="New label" className="input" placeholder="Vegetarian" value={label} onChange={(e) => setLabel(e.target.value)}/>
                 <Select value={kind} onValueChange={setKind}>
-                    <SelectTrigger className="w-32">
-                        <SelectValue/>
-                    </SelectTrigger>
+                    <SelectTrigger aria-label="Kind of label"><SelectValue/></SelectTrigger>
                     <SelectContent>
                         <SelectItem value="dietary">Dietary</SelectItem>
                         <SelectItem value="allergen">Allergen</SelectItem>
                         <SelectItem value="other">Other</SelectItem>
                     </SelectContent>
                 </Select>
-                <button type="submit" disabled={createMutation.isPending} className="btn-secondary text-sm">
-                    {createMutation.isPending ? 'Adding…' : 'Add tag'}
-                </button>
+                <button type="submit" disabled={createMutation.isPending || !label.trim()} className="btn-secondary">{createMutation.isPending ? 'Adding…' : 'Add label'}</button>
             </form>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-                {tags.map((tag) => (
-                    <span key={tag.id}
-                          className="flex items-center gap-1 rounded-full bg-surface-strong px-2.5 py-1 text-xs text-ink dark:bg-gray-700 dark:text-gray-200">
-            {tag.label}
-                        <button
-                            onClick={() => removeTag(tag.id)}
-                            className="text-muted hover:text-error"
-                            aria-label={`Delete ${tag.label}`}
-                        >
-              <X className="h-3 w-3" aria-hidden/>
-            </button>
-          </span>
-                ))}
-                {tags.length === 0 && <p className="text-xs text-muted-soft">No tags yet.</p>}
-            </div>
-        </div>
+        </section>
     );
 }

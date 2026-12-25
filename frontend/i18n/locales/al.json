@@ -8,7 +8,9 @@
     "dietaryFilters": "Filtrat ushqimorë",
     "showOnly": "Shfaq vetëm",
     "excludeAllergens": "Përjashto (alergjenët)",
-    "noItemsMatchFilters": "Asnjë artikull në këtë kategori nuk përputhet me filtrat tuaj."
+    "noItemsMatchFilters": "Asnjë artikull në këtë kategori nuk përputhet me filtrat tuaj.",
+    "clearFilters": "Hiq filtrat",
+    "categories": "Kategoritë e menysë"
   },
   "itemDetail": {
     "required": "E detyrueshme",
@@ -16,12 +18,13 @@
     "upTo": "deri në {n}",
     "noteLabel": "Shënim për kuzhinën (opsionale)",
     "notePlaceholder": "Pa qepë, ekstra pikante, etj.",
-    "addToCart": "Shto në shportë · {price}",
+    "addToCart": "Shto në shportë",
     "chooseAtLeast": "Ju lutemi zgjidhni të paktën {n} {group}.",
     "choose": "Ju lutemi zgjidhni {group}.",
     "close": "Mbyll",
     "decreaseQuantity": "Ul sasinë",
-    "increaseQuantity": "Rrit sasinë"
+    "increaseQuantity": "Rrit sasinë",
+    "addError": "Nuk u shtua dot në shportë. Ju lutemi provoni përsëri."
   },
   "cart": {
     "title": "Porosia e tavolinës",
@@ -31,7 +34,7 @@
     "notePlaceholder": "Shënim, p.sh. pa qepë",
     "customerNameLabel": "Emri juaj për porosinë (opsional)",
     "customerNamePlaceholder": "Që stafi t'ju thërrasë në emër",
-    "phoneLabel": "Telefoni (opsional — merrni një mesazh kur të jetë gati)",
+    "phoneLabel": "Telefoni (opsional)",
     "orderNoteLabel": "Shënim për të gjithë porosinë (opsional)",
     "subtotal": "Nëntotali",
     "tax": "Tatimi ({rate}%)",
@@ -48,8 +51,11 @@
     "increaseQuantity": "Rrit sasinë",
     "remove": "Hiq",
     "detailsToggle": "Shto emrin, telefonin ose një shënim (opsional)",
-    "viewCartOne": "Shiko shportën · {count} artikull",
-    "viewCartMany": "Shiko shportën · {count} artikuj"
+    "viewCart": "Shiko shportën",
+    "addNote": "Shto shënim",
+    "loading": "Po ngarkohet porosia…",
+    "checkLast": "Kontrolloni porosinë e fundit",
+    "phoneHint": "Që stafi t’ju kontaktojë për këtë porosi."
   },
   "tracking": {
     "orderLabel": "Porosia",
@@ -73,8 +79,6 @@
     "tapToAdjust": ". Shtypni më poshtë për ta ndryshuar.",
     "waiterOnWay": "Një anëtar i stafit është rrugës.",
     "billBroughtCash": "Stafi do ta sjellë faturën për pagesë me para në dorë.",
-    "splitEach": "Ndarë në {n} pjesë: {amount} secila.",
-    "itemizedLink": "Shiko kush çfarë ka porositur (me detaje)",
     "howWasEverything": "Si ishte gjithçka?",
     "feedbackPlaceholder": "Dëshironi të shtoni diçka? (opsionale)",
     "submit": "Dërgo",
@@ -85,7 +89,8 @@
     "loading": "Po ngarkohet porosia…",
     "orderStatus": "Statusi i porosisë",
     "itemizedBill": "Fatura e detajuar",
-    "addTip": "Shto bakshish"
+    "addTip": "Shto bakshish",
+    "starLabel": "{n} nga 5 yje"
   },
   "tab": {
     "loading": "Duke ngarkuar…",
@@ -109,12 +114,22 @@
     "until": "E disponueshme deri në {time}"
   },
   "popular": {
-    "title": "Të njohura sot",
-    "ordersToday": "{n} porosi sot"
+    "title": "Të njohura sot"
   },
   "common": {
     "retry": "Provo përsëri",
     "loadFailed": "Diçka shkoi keq. Kontrollo lidhjen dhe provo përsëri.",
-    "notPaired": "Ky telefon nuk është i lidhur me vizitën e tavolinës suaj. Kërkoni një kod lidhjeje nga stafi."
+    "notPaired": "Ky telefon nuk është i lidhur me vizitën e tavolinës suaj. Kërkoni një kod lidhjeje nga stafi.",
+    "language": "Gjuha",
+    "darkMode": "Pamje e errët",
+    "lightMode": "Pamje e çelët"
+  },
+  "pairing": {
+    "title": "Shkruani kodin e tavolinës",
+    "text": "Kërkojani kodin kamerierit. Ju duhet për të porositur nga ky telefon.",
+    "label": "Kodi i tavolinës",
+    "join": "Bashkohuni",
+    "joining": "Duke u lidhur…",
+    "wrongCode": "Kodi është i gabuar ose ka skaduar. Kërkojini kamerierit një kod të ri."
   }
 }

@@ -8,7 +8,9 @@
     "dietaryFilters": "Filtres alimentaires",
     "showOnly": "Afficher uniquement",
     "excludeAllergens": "Exclure (allergènes)",
-    "noItemsMatchFilters": "Aucun article de cette catégorie ne correspond à vos filtres."
+    "noItemsMatchFilters": "Aucun article de cette catégorie ne correspond à vos filtres.",
+    "clearFilters": "Effacer les filtres",
+    "categories": "Catégories du menu"
   },
   "itemDetail": {
     "required": "Obligatoire",
@@ -16,12 +18,13 @@
     "upTo": "jusqu'à {n}",
     "noteLabel": "Note pour la cuisine (facultatif)",
     "notePlaceholder": "Sans oignons, très épicé, etc.",
-    "addToCart": "Ajouter au panier · {price}",
+    "addToCart": "Ajouter au panier",
     "chooseAtLeast": "Veuillez choisir au moins {n} {group}.",
     "choose": "Veuillez choisir {group}.",
     "close": "Fermer",
     "decreaseQuantity": "Diminuer la quantité",
-    "increaseQuantity": "Augmenter la quantité"
+    "increaseQuantity": "Augmenter la quantité",
+    "addError": "Impossible d’ajouter cet article au panier. Veuillez réessayer."
   },
   "cart": {
     "title": "Commande de la table",
@@ -31,7 +34,7 @@
     "notePlaceholder": "Note, par ex. sans oignons",
     "customerNameLabel": "Votre nom pour la commande (facultatif)",
     "customerNamePlaceholder": "Pour que le personnel puisse vous appeler par votre nom",
-    "phoneLabel": "Téléphone (facultatif — recevez un SMS lorsque la commande est prête)",
+    "phoneLabel": "Téléphone (facultatif)",
     "orderNoteLabel": "Note pour toute la commande (facultatif)",
     "subtotal": "Sous-total",
     "tax": "Taxe ({rate}%)",
@@ -48,8 +51,11 @@
     "increaseQuantity": "Augmenter la quantité",
     "remove": "Supprimer",
     "detailsToggle": "Ajouter votre nom, votre téléphone ou une note (facultatif)",
-    "viewCartOne": "Voir le panier · {count} article",
-    "viewCartMany": "Voir le panier · {count} articles"
+    "viewCart": "Voir le panier",
+    "addNote": "Ajouter une note",
+    "loading": "Chargement de votre commande…",
+    "checkLast": "Vérifier votre dernière commande",
+    "phoneHint": "Pour que le personnel puisse vous joindre au sujet de cette commande."
   },
   "tracking": {
     "orderLabel": "Commande",
@@ -73,8 +79,6 @@
     "tapToAdjust": ". Appuyez ci-dessous pour modifier.",
     "waiterOnWay": "Un membre du personnel arrive.",
     "billBroughtCash": "Le personnel apportera l'addition pour un paiement en espèces.",
-    "splitEach": "Divisée entre {n} personnes : {amount} chacune.",
-    "itemizedLink": "Voir qui a commandé quoi (détail)",
     "howWasEverything": "Comment s'est passé votre repas ?",
     "feedbackPlaceholder": "Souhaitez-vous ajouter quelque chose ? (facultatif)",
     "submit": "Envoyer",
@@ -85,7 +89,8 @@
     "loading": "Chargement de la commande…",
     "orderStatus": "Statut de la commande",
     "itemizedBill": "Addition détaillée",
-    "addTip": "Ajouter un pourboire"
+    "addTip": "Ajouter un pourboire",
+    "starLabel": "{n} étoiles sur 5"
   },
   "tab": {
     "loading": "Chargement…",
@@ -109,12 +114,22 @@
     "until": "Disponible jusqu’à {time}"
   },
   "popular": {
-    "title": "Populaire aujourd’hui",
-    "ordersToday": "{n} commandes aujourd’hui"
+    "title": "Populaire aujourd’hui"
   },
   "common": {
     "retry": "Réessayer",
     "loadFailed": "Un problème est survenu. Vérifiez votre connexion et réessayez.",
-    "notPaired": "Ce téléphone n’est pas relié à la visite de votre table. Demandez un code d’appairage au personnel."
+    "notPaired": "Ce téléphone n’est pas relié à la visite de votre table. Demandez un code d’appairage au personnel.",
+    "language": "Langue",
+    "darkMode": "Mode sombre",
+    "lightMode": "Mode clair"
+  },
+  "pairing": {
+    "title": "Saisissez le code de votre table",
+    "text": "Demandez le code au serveur. Il vous le faut pour commander depuis ce téléphone.",
+    "label": "Code de la table",
+    "join": "Rejoindre",
+    "joining": "Connexion…",
+    "wrongCode": "Ce code est incorrect ou a expiré. Demandez-en un nouveau au serveur."
   }
 }

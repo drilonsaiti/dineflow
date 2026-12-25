@@ -8,7 +8,9 @@
     "dietaryFilters": "Dietary filters",
     "showOnly": "Show only",
     "excludeAllergens": "Exclude (allergens)",
-    "noItemsMatchFilters": "No items in this category match your filters."
+    "noItemsMatchFilters": "No items in this category match your filters.",
+    "clearFilters": "Clear filters",
+    "categories": "Menu categories"
   },
   "recommendation": {
     "badge": "Chef’s pick tonight",
@@ -17,8 +19,7 @@
     "until": "Available until {time}"
   },
   "popular": {
-    "title": "Popular today",
-    "ordersToday": "{n} orders today"
+    "title": "Popular today"
   },
   "itemDetail": {
     "close": "Close",
@@ -29,13 +30,12 @@
     "upTo": "up to {n}",
     "noteLabel": "Note for the kitchen (optional)",
     "notePlaceholder": "No onions, extra spicy, etc.",
-    "addToCart": "Add to cart · {price}",
+    "addToCart": "Add to cart",
     "chooseAtLeast": "Please choose at least {n} {group}.",
-    "choose": "Please choose {group}."
+    "choose": "Please choose {group}.",
+    "addError": "Could not add this to the cart. Please try again."
   },
   "cart": {
-    "viewCartOne": "View cart · {count} item",
-    "viewCartMany": "View cart · {count} items",
     "title": "Your table's order",
     "sharedNote": "Everyone at this table shares this cart — add, edit, or remove anything.",
     "yourNameLabel": "Your name (optional — shows on items you add)",
@@ -43,7 +43,7 @@
     "notePlaceholder": "Note, e.g. no onions",
     "customerNameLabel": "Your name for the order (optional)",
     "customerNamePlaceholder": "So staff can call you by name",
-    "phoneLabel": "Phone (optional — get a text when it's ready)",
+    "phoneLabel": "Phone (optional)",
     "orderNoteLabel": "Note for the whole order (optional)",
     "subtotal": "Subtotal",
     "tax": "Tax ({rate}%)",
@@ -59,7 +59,12 @@
     "decreaseQuantity": "Decrease quantity",
     "increaseQuantity": "Increase quantity",
     "remove": "Remove",
-    "detailsToggle": "Add your name, phone, or a note (optional)"
+    "detailsToggle": "Add your name, phone, or a note (optional)",
+    "viewCart": "View cart",
+    "addNote": "Add note",
+    "loading": "Loading your order…",
+    "checkLast": "Check your last order",
+    "phoneHint": "So staff can reach you about this order."
   },
   "tracking": {
     "statusCancelled": "Cancelled",
@@ -88,14 +93,13 @@
     "tapToAdjust": ". Tap below to adjust.",
     "waiterOnWay": "A staff member is on their way.",
     "billBroughtCash": "Staff will bring your bill for cash payment.",
-    "splitEach": "Split {n} ways: {amount} each.",
-    "itemizedLink": "See who ordered what (itemized)",
     "howWasEverything": "How was everything?",
     "feedbackPlaceholder": "Anything you'd like to add? (optional)",
     "submit": "Submit",
     "submitting": "Submitting…",
     "thanksForFeedback": "Thanks for the feedback! 🙏",
-    "addMoreItems": "Add more items"
+    "addMoreItems": "Add more items",
+    "starLabel": "{n} of 5 stars"
   },
   "tab": {
     "loading": "Loading…",
@@ -115,6 +119,17 @@
   "common": {
     "retry": "Try again",
     "loadFailed": "Something went wrong. Check your connection and try again.",
-    "notPaired": "This phone isn't connected to your table's visit. Ask a staff member for a pairing code."
+    "notPaired": "This phone isn't connected to your table's visit. Ask a staff member for a pairing code.",
+    "language": "Language",
+    "darkMode": "Dark mode",
+    "lightMode": "Light mode"
+  },
+  "pairing": {
+    "title": "Enter your table code",
+    "text": "Ask your server for the code. You need it to order from this phone.",
+    "label": "Table code",
+    "join": "Join table",
+    "joining": "Joining…",
+    "wrongCode": "That code is wrong or has expired. Ask your server for a new one."
   }
 }

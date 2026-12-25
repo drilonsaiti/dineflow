@@ -1,21 +1,13 @@
 'use client';
 
-import {use, useState} from 'react';
-import {Flame, Sparkles, SlidersHorizontal, Globe, UtensilsCrossed} from 'lucide-react';
+import {use, useEffect, useRef, useState} from 'react';
+import {Plus, SlidersHorizontal, UtensilsCrossed} from 'lucide-react';
 import {useTranslations} from 'next-intl';
 import {usePublicMenu} from '@/hooks/usePublicMenu';
 import {ItemDetailModal} from '@/components/ItemDetailModal';
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/Popover';
 import {formatCents} from '@/lib/money';
-import {useCustomerLang, useVenueLanguagesPublic} from './layout';
-import {AVAILABLE_LANGUAGES} from '@/lib/languages';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/Select';
-import {Popover, PopoverContent, PopoverTrigger} from "@/components/Popover";
+import {useCustomerLang} from './layout';
 
 interface MenuPageProps {
     params: Promise<{venueSlug: string; token: string}>;
@@ -53,377 +45,204 @@ export interface PublicMenuItem {
     }[];
 }
 
+type Tag = PublicMenuItem['tags'][number]['tag'];
+interface PublicCategory {
+    id: string;
+    name: string;
+    description?: string | null;
+    items: PublicMenuItem[];
+}
+
 export default function MenuPage({params}: MenuPageProps) {
     const {venueSlug} = use(params);
-
-    const {lang, setLang: changeLang} = useCustomerLang();
+    const {lang} = useCustomerLang();
     const t = useTranslations();
-
-    const {data: menu, error, refetch: refetchMenu} = usePublicMenu(
-        venueSlug,
-        lang || undefined
-    );
-
-    const supportedLanguages = useVenueLanguagesPublic();
+    const {data: menu, error, refetch: refetchMenu} = usePublicMenu(venueSlug, lang || undefined);
 
     const [activeItem, setActiveItem] = useState<PublicMenuItem | null>(null);
-    const [activeCategory, setActiveCategory] = useState<string | null>(null);
     const [excludedAllergens, setExcludedAllergens] = useState<string[]>([]);
     const [requiredDietary, setRequiredDietary] = useState<string[]>([]);
 
     if (error && !menu) {
         return (
-            <div className="p-8 text-center text-muted">
-                <p>{t('menu.unableToLoad')}</p>
-                <button type="button" onClick={() => refetchMenu()}
-                    className="mt-4 inline-flex min-h-11 items-center rounded-full border border-hairline px-5 text-sm font-semibold text-ink transition-colors hover:bg-surface-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:border-white/15 dark:text-white dark:hover:bg-white/5">
-                    {t('common.retry')}
-                </button>
+            <div className="px-4 py-16 text-center">
+                <p className="text-lg font-medium text-ink dark:text-white">{t('menu.unableToLoad')}</p>
+                <button type="button" onClick={() => refetchMenu()} className="btn-secondary mt-5">{t('common.retry')}</button>
             </div>
         );
     }
 
     if (!menu) {
-        return (
-            <div className="p-8 text-center text-muted-soft">
-                {t('menu.loading')}
-            </div>
-        );
+        return <div role="status" aria-label={t('menu.loading')} className="space-y-4 p-4 md:p-6">
+            {[0, 1, 2, 3, 4].map(i => <div key={i} className="h-24 rounded-2xl bg-surface-card motion-safe:animate-pulse dark:bg-white/5"/>)}
+        </div>;
     }
 
-    if (
-        menu.categories.length === 0 ||
-        menu.categories.every((c: any) => c.items.length === 0)
-    ) {
-        return (
-            <div className="p-8 text-center text-muted">
-                {t('menu.notSetUp')}
-            </div>
-        );
+    const categories: PublicCategory[] = menu.categories.filter((category: PublicCategory) => category.items.length > 0);
+    if (categories.length === 0) {
+        return <p className="px-4 py-16 text-center text-muted">{t('menu.notSetUp')}</p>;
     }
 
-    const effectiveActiveCategory =
-        activeCategory ?? menu.categories[0]?.id ?? null;
+    const currency = menu.venue.currency;
+    const allItems = categories.flatMap((category) => category.items);
+    const tags = [...new Map(allItems.flatMap((item) => item.tags.map(({tag}) => [tag.id, tag] as const))).values()];
+    const filterCount = excludedAllergens.length + requiredDietary.length;
+    const recommended = allItems.filter((item) => item.isRecommended && item.isAvailable);
+    const popular = allItems.filter((item) => item.isAvailable && !item.isRecommended && (item.orderCountToday ?? 0) > 0)
+        .sort((a, b) => (b.orderCountToday ?? 0) - (a.orderCountToday ?? 0)).slice(0, 6);
 
-    function handleCategoryClick(categoryId: string) {
-        setActiveCategory(categoryId);
-
-        document
-            .getElementById(`cat-${categoryId}`)
-            ?.scrollIntoView({
-                behavior: 'smooth',
-                block: 'start',
-            });
+    function passesFilters(item: PublicMenuItem) {
+        const ids = item.tags.map(({tag}) => tag.id);
+        return !excludedAllergens.some((id) => ids.includes(id)) && requiredDietary.every((id) => ids.includes(id));
     }
 
-    const allTags = Array.from(
-        new Map(
-            menu.categories.flatMap((c: any) =>
-                c.items.flatMap((i: any) =>
-                    i.tags.map((t: any) => [t.tag.id, t.tag])
-                )
-            )
-        )
-    ).map(
-        ([, t]) =>
-            t as {
-                id: string;
-                label: string;
-                kind: string;
-            }
-    );
-
-    const allergenTags = allTags.filter(
-        (t) => t.kind === 'allergen'
-    );
-
-    const dietaryTags = allTags.filter(
-        (t) => t.kind === 'dietary'
-    );
-
-    const activeFilterCount =
-        excludedAllergens.length + requiredDietary.length;
-
-    const allItems: PublicMenuItem[] = menu.categories.flatMap((category: any) => category.items as PublicMenuItem[]);
-    const recommendedItems = allItems.filter((item) => item.isRecommended && item.isAvailable);
-    const popularItems = [...allItems].filter((item) => item.isAvailable && (item.orderCountToday ?? 0) > 0)
-        .sort((a, b) => (b.orderCountToday ?? 0) - (a.orderCountToday ?? 0)).slice(0, 3);
-
-    function itemPassesFilters(item: PublicMenuItem): boolean {
-        const itemTagIds = item.tags.map((t) => t.tag.id);
-
-        if (
-            excludedAllergens.some((id) =>
-                itemTagIds.includes(id)
-            )
-        ) {
-            return false;
-        }
-
-        if (
-            requiredDietary.length > 0 &&
-            !requiredDietary.every((id) =>
-                itemTagIds.includes(id)
-            )
-        ) {
-            return false;
-        }
-
-        return true;
-    }
+    const flip = (id: string) => (ids: string[]) => ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
 
     return (
-        <div>
-            {(recommendedItems.length > 0 || popularItems.length > 0) && <div className="space-y-3 px-4 pt-4">
-                {recommendedItems.map((item) => <button key={item.id} onClick={() => setActiveItem(item)} className="group grid min-h-[176px] w-full grid-cols-[minmax(0,1fr)_112px] overflow-hidden rounded-xl border border-white/10 bg-[#0b0c0f] text-left text-white shadow-sm transition-colors hover:bg-[#111318] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#828fff] sm:grid-cols-[minmax(0,1fr)_144px]">
-                    <span className="flex min-w-0 flex-col p-4 sm:p-5"><span className="inline-flex w-fit items-center gap-1.5 rounded-md bg-[#f4c948] px-2.5 py-1 text-[11px] font-bold text-[#322500]"><Sparkles className="h-3.5 w-3.5" aria-hidden/>{t('recommendation.badge')}</span><span className="mt-2 truncate text-lg font-bold tracking-tight sm:text-xl">{item.name}</span>{item.description && <span className="mt-1 line-clamp-2 text-xs leading-5 text-gray-300 sm:text-sm">{item.description}</span>}<span className="mt-auto grid grid-cols-[1fr_auto] items-end gap-3 pt-3"><span className="min-w-0 text-[11px] leading-4 text-gray-400">{item.stockCount != null && <><span className="block uppercase tracking-wide">{t('recommendation.limitedQuantity')}</span><span className="font-semibold text-[#f4d36e]">{t('recommendation.remaining', {n: item.stockCount})}</span></>}{item.availableTo && <span className="block font-semibold text-[#f4d36e]">{t('recommendation.until', {time: item.availableTo})}</span>}</span><span className="rounded-md border border-white/10 bg-white/5 px-2.5 py-2 text-right text-sm font-bold leading-tight">{formatCents(item.priceCents, menu.venue.currency)}</span></span></span>
-                    {item.photoUrl ? <img src={item.photoUrl} alt="" width={288} height={352} loading="lazy" decoding="async" className="h-full min-h-[176px] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none motion-reduce:group-hover:scale-100"/> : <span className="flex h-full items-center justify-center bg-[#17191f]"><UtensilsCrossed className="h-8 w-8 text-gray-500" aria-hidden/></span>}
-                </button>)}
-                {popularItems.length > 0 && <section className="rounded-xl border border-[#efdfc8] bg-[#fff8ed] p-4 text-[#3a281c] shadow-sm dark:border-white/10 dark:bg-[#111216] dark:text-gray-100 sm:p-5"><div className="flex items-center justify-between gap-3"><h2 className="flex items-center gap-2 text-base font-bold text-[#3a281c] dark:text-white"><Flame className="h-4 w-4 text-[#a94e1e] dark:text-[#f4b183]" aria-hidden/>{t('popular.title')}</h2><span className="shrink-0 rounded-full border border-[#f0dfc8] bg-white/75 px-2.5 py-1 text-[11px] font-semibold text-[#9c5124] dark:border-white/10 dark:bg-white/5 dark:text-gray-300">{t('popular.ordersToday', {n: menu.totalOrdersToday ?? 0})}</span></div><div className="mt-3 flex gap-2.5 overflow-x-auto pb-0.5">{popularItems.map((item) => <button key={item.id} onClick={() => setActiveItem(item)} className="min-w-[104px] shrink-0 rounded-lg border border-[#f1e6d7] bg-white px-3 py-2.5 text-left transition-colors hover:border-[#d6b99a] hover:bg-[#fffdf9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#a94e1e] dark:border-white/10 dark:bg-[#1a1b20] dark:hover:border-white/20 dark:hover:bg-[#202127] dark:focus-visible:ring-[#828fff]"><span className="block max-w-[150px] truncate text-sm font-bold text-[#211b16] dark:text-white">{item.name}</span><span className="mt-1 block text-xs font-medium text-[#75695f] dark:text-gray-300">{formatCents(item.priceCents, menu.venue.currency)}</span></button>)}</div></section>}
+        <>
+            {(recommended.length > 0 || popular.length > 0) && <div className={`grid gap-x-6 gap-y-7 pt-6 md:px-6 ${recommended.length && popular.length ? 'lg:grid-cols-2' : ''}`}>
+                {recommended.length > 0 && <section aria-labelledby="chef-heading" className="px-4 md:px-0">
+                    <h2 id="chef-heading" className="text-lg">{t('recommendation.badge')}</h2>
+                    <div className="mt-3 space-y-3">{recommended.map((item) => <ChefPick key={item.id} item={item} currency={currency} onOpen={() => setActiveItem(item)}/>)}</div>
+                </section>}
+                {popular.length > 0 && <section aria-labelledby="popular-heading" className="min-w-0">
+                    <h2 id="popular-heading" className="px-4 text-lg md:px-0">{t('popular.title')}</h2>
+                    <ul className="mt-3 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:px-0">
+                        {popular.map((item) => <li key={item.id} className="w-32 shrink-0 snap-start scroll-ml-4 sm:w-36">
+                            <button onClick={() => setActiveItem(item)} className="w-full rounded-2xl text-left">
+                                <Photo item={item} className="aspect-square w-full rounded-2xl"/>
+                                <span className="mt-2 line-clamp-2 text-sm font-medium leading-5 text-ink dark:text-white">{item.name}</span>
+                                <span className="mt-0.5 block text-sm text-muted">{formatCents(item.priceCents, currency)}</span>
+                            </button>
+                        </li>)}
+                    </ul>
+                </section>}
             </div>}
-            <div className="sticky top-[52px] z-10 bg-canvas shadow-sm dark:bg-surface-dark">
-                <div className="flex gap-2 overflow-x-auto px-4 py-3">
-                    {menu.categories.map((c: any) => (
-                        <button
-                            key={c.id}
-                            onClick={() =>
-                                handleCategoryClick(c.id)
-                            }
-                            className={`flex min-h-[44px] shrink-0 items-center rounded-full px-4 py-2 text-sm font-medium ${
-                                effectiveActiveCategory === c.id
-                                    ? 'bg-ink text-white dark:bg-white dark:text-ink'
-                                    : 'border border-hairline bg-canvas dark:border-gray-700'
-                            }`}
-                        >
-                            {c.name}
-                        </button>
-                    ))}
-                </div>
 
-                {(allergenTags.length > 0 ||
-                    dietaryTags.length > 0 ||
-                    supportedLanguages.length > 0) && (
-                    <div className="flex items-center justify-between gap-2 px-4 pb-2">
-                        {allergenTags.length > 0 || dietaryTags.length > 0 ? (
-                            <Popover>
-                                <PopoverTrigger asChild>
-                                    <button className="flex min-h-[36px] items-center gap-1.5 rounded-full border border-hairline px-3 text-xs font-medium text-muted dark:border-gray-700">
-                                        <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden />
-                                        {t('menu.dietaryFilters')}
-                                        {activeFilterCount > 0 && ` (${activeFilterCount})`}
-                                    </button>
-                                </PopoverTrigger>
-                                <PopoverContent>
-                                    <div className="space-y-3">
-                                        {dietaryTags.length > 0 && (
-                                            <div>
-                                                <p className="text-xs font-medium text-muted">{t('menu.showOnly')}</p>
-                                                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                                    {dietaryTags.map((tag) => (
-                                                        <button
-                                                            key={tag.id}
-                                                            onClick={() =>
-                                                                setRequiredDietary((prev) =>
-                                                                    prev.includes(tag.id)
-                                                                        ? prev.filter((id) => id !== tag.id)
-                                                                        : [...prev, tag.id],
-                                                                )
-                                                            }
-                                                            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                                                                requiredDietary.includes(tag.id)
-                                                                    ? 'bg-ink text-white dark:bg-white dark:text-ink'
-                                                                    : 'bg-surface-strong text-muted dark:bg-gray-700 dark:text-gray-300'
-                                                            }`}
-                                                        >
-                                                            {tag.label}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
+            <CategoryBar key={categories.map((category) => category.id).join()} categories={categories} label={t('menu.categories')}>
+                {tags.length > 0 && <Popover>
+                    <PopoverTrigger aria-label={t('menu.dietaryFilters') + (filterCount ? ` (${filterCount})` : '')} className="icon-btn relative rounded-none text-ink dark:text-white">
+                        <SlidersHorizontal className="h-5 w-5" aria-hidden/>
+                        {filterCount > 0 && <span aria-hidden className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-semibold" style={{backgroundColor: 'var(--brand-color)', color: 'var(--brand-ink)'}}>{filterCount}</span>}
+                    </PopoverTrigger>
+                    <PopoverContent align="end" className="w-[min(calc(100vw-1.5rem),22rem)] space-y-4 p-4">
+                        <TagPicker title={t('menu.showOnly')} tags={tags.filter((tag) => tag.kind === 'dietary')} selected={requiredDietary} onToggle={(id) => setRequiredDietary(flip(id))}/>
+                        <TagPicker title={t('menu.excludeAllergens')} tags={tags.filter((tag) => tag.kind === 'allergen')} selected={excludedAllergens} onToggle={(id) => setExcludedAllergens(flip(id))}/>
+                        {filterCount > 0 && <button onClick={() => {setRequiredDietary([]); setExcludedAllergens([]);}} className="btn-ghost -mb-2 -ml-3">{t('menu.clearFilters')}</button>}
+                    </PopoverContent>
+                </Popover>}
+            </CategoryBar>
 
-                                        {allergenTags.length > 0 && (
-                                            <div>
-                                                <p className="text-xs font-medium text-muted">{t('menu.excludeAllergens')}</p>
-                                                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                                    {allergenTags.map((tag) => (
-                                                        <button
-                                                            key={tag.id}
-                                                            onClick={() =>
-                                                                setExcludedAllergens((prev) =>
-                                                                    prev.includes(tag.id)
-                                                                        ? prev.filter((id) => id !== tag.id)
-                                                                        : [...prev, tag.id],
-                                                                )
-                                                            }
-                                                            className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                                                                excludedAllergens.includes(tag.id)
-                                                                    ? 'bg-error text-white'
-                                                                    : 'bg-surface-strong text-muted dark:bg-gray-700 dark:text-gray-300'
-                                                            }`}
-                                                        >
-                                                            {tag.label}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-
-                                        {activeFilterCount > 0 && (
-                                            <button
-                                                onClick={() => {
-                                                    setRequiredDietary([]);
-                                                    setExcludedAllergens([]);
-                                                }}
-                                                className="text-xs font-medium text-muted underline"
-                                            >
-                                                Clear filters
-                                            </button>
-                                        )}
-                                    </div>
-                                </PopoverContent>
-                            </Popover>
-                        ) : (
-                            <span />
-                        )}
-
-                        {supportedLanguages.length > 0 && (
-                            <Select value={lang || 'en'} onValueChange={(v) => changeLang(v === 'en' ? '' : v)}>
-                                <SelectTrigger className="!min-h-[36px] w-auto gap-1.5 !py-1.5 text-xs">
-                                    <Globe className="h-3.5 w-3.5 text-muted" aria-hidden />
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="en">EN</SelectItem>
-                                    {supportedLanguages.map((code) => {
-                                        const label = AVAILABLE_LANGUAGES.find((l) => l.code === code)?.code.toUpperCase() ?? code.toUpperCase();
-                                        return <SelectItem key={code} value={code}>{label}</SelectItem>;
-                                    })}
-                                </SelectContent>
-                            </Select>
-                        )}
-                    </div>
-                )}
-            </div>
-
-            <div className="space-y-8 px-4 py-4">
-                {menu.categories.map((category: any) => {
-                    const filteredItems =
-                        category.items.filter(
-                            itemPassesFilters
-                        );
-
-                    return (
-                        <section
-                            key={category.id}
-                            id={`cat-${category.id}`}
-                        >
-                            <h2 className="text-lg">
-                                {category.name}
-                            </h2>
-
-                            {category.description && (
-                                <p className="text-sm text-muted">
-                                    {category.description}
-                                </p>
-                            )}
-
-                            <div className="mt-3 space-y-3">
-                                {filteredItems.length === 0 &&
-                                    activeFilterCount > 0 && (
-                                        <p className="text-sm text-muted-soft">
-                                            {t(
-                                                'menu.noItemsMatchFilters'
-                                            )}
-                                        </p>
-                                    )}
-
-                                {filteredItems.map(
-                                    (
-                                        item: PublicMenuItem
-                                    ) => (
-                                        <button
-                                            key={item.id}
-                                            onClick={() =>
-                                                item.isAvailable &&
-                                                setActiveItem(item)
-                                            }
-                                            disabled={
-                                                !item.isAvailable
-                                            }
-                                            className={`flex w-full items-center gap-3 rounded-xl border border-hairline bg-canvas p-3 text-left dark:border-gray-700 dark:bg-surface-dark-elevated ${
-                                                !item.isAvailable
-                                                    ? 'opacity-50'
-                                                    : 'active:scale-[0.99]'
-                                            }`}
-                                        >
-                                            {item.photoUrl ? (
-                                                <img
-                                                    src={
-                                                        item.photoUrl
-                                                    }
-                                                    alt=""
-                                                    width={64}
-                                                    height={64}
-                                                    loading="lazy"
-                                                    decoding="async"
-                                                    className="h-16 w-16 shrink-0 rounded-lg object-cover"
-                                                />
-                                            ) : (
-                                                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-hairline bg-surface-card dark:border-gray-700 dark:bg-surface-dark">
-                                                    <UtensilsCrossed className="h-5 w-5 text-muted-soft" aria-hidden />
-                                                </div>
-                                            )}
-
-                                            <div className="min-w-0 flex-1">
-                                                <p className="truncate font-medium text-ink dark:text-white">
-                                                    {item.name}
-                                                </p>
-
-                                                {item.description && (
-                                                    <p className="line-clamp-2 text-sm text-muted">
-                                                        {
-                                                            item.description
-                                                        }
-                                                    </p>
-                                                )}
-
-                                                <div className="mt-1 flex items-center gap-2">
-                                                    <span className="text-sm font-semibold text-ink dark:text-white">
-                                                        {formatCents(
-                                                            item.priceCents,
-                                                            menu.venue
-                                                                .currency
-                                                        )}
-                                                    </span>
-
-                                                    {!item.isAvailable && (
-                                                        <span className="text-xs font-medium text-error">
-                                                            {t(
-                                                                'menu.unavailable'
-                                                            )}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </button>
-                                    )
-                                )}
-                            </div>
-                        </section>
-                    );
+            <div className="space-y-10 px-4 pb-4 pt-6 md:px-6">
+                {categories.map((category) => {
+                    const items = category.items.filter(passesFilters);
+                    return <section key={category.id} id={`cat-${category.id}`} aria-labelledby={`heading-${category.id}`} className="scroll-mt-[72px]">
+                        <h2 id={`heading-${category.id}`} className="text-xl">{category.name}</h2>
+                        {category.description && <p className="mt-1 text-sm text-muted">{category.description}</p>}
+                        {items.length === 0 ? <p className="mt-3 text-sm text-muted">{t('menu.noItemsMatchFilters')}</p>
+                            : <ul className="mt-1 grid md:grid-cols-2 md:gap-x-10">
+                                {items.map((item) => <li key={item.id} className="border-b border-hairline-soft dark:border-white/10"><Dish item={item} currency={currency} soldOut={t('menu.unavailable')} onOpen={() => setActiveItem(item)}/></li>)}
+                            </ul>}
+                    </section>;
                 })}
             </div>
 
-            {activeItem && (
-                <ItemDetailModal
-                    item={activeItem}
-                    currency={menu.venue.currency}
-                    onClose={() =>
-                        setActiveItem(null)
-                    }
-                />
-            )}
-        </div>
+            {activeItem && <ItemDetailModal item={activeItem} currency={currency} onClose={() => setActiveItem(null)}/>}
+        </>
     );
+}
+
+const brandTint = {backgroundColor: 'color-mix(in srgb, var(--brand-color) 10%, transparent)'};
+
+function Photo({item, className}: {item: PublicMenuItem; className: string}) {
+    return item.photoUrl
+        ? <img src={item.photoUrl} alt="" width={288} height={288} loading="lazy" decoding="async" className={`object-cover ${className}`}/>
+        : <span className={`flex items-center justify-center ${className}`} style={brandTint}><UtensilsCrossed className="h-6 w-6 text-muted-soft" aria-hidden/></span>;
+}
+
+function Dish({item, currency, soldOut, onOpen}: {item: PublicMenuItem; currency: string; soldOut: string; onOpen: () => void}) {
+    const dietary = item.tags.filter(({tag}) => tag.kind === 'dietary').map(({tag}) => tag.label);
+    const add = <span aria-hidden className="flex h-9 w-9 items-center justify-center rounded-lg" style={{backgroundColor: 'var(--brand-color)', color: 'var(--brand-ink)'}}><Plus className="h-5 w-5"/></span>;
+    return <button onClick={onOpen} disabled={!item.isAvailable} className="flex w-full items-start gap-4 py-4 text-left disabled:cursor-not-allowed">
+        <span className={`min-w-0 flex-1 ${item.isAvailable ? '' : 'opacity-60'}`}>
+            <span className="block font-medium leading-6 text-ink dark:text-white">{item.name}</span>
+            {item.description && <span className="mt-0.5 line-clamp-2 text-sm leading-5 text-muted">{item.description}</span>}
+            <span className="mt-2 flex flex-wrap items-baseline gap-x-3 text-sm">
+                <span className="text-base font-semibold text-ink dark:text-white">{formatCents(item.priceCents, currency)}</span>
+                {!item.isAvailable ? <span className="font-medium text-error dark:text-[#ffaba1]">{soldOut}</span> : dietary.length > 0 && <span className="text-primary-active dark:text-lime">{dietary.join(', ')}</span>}
+            </span>
+        </span>
+        {item.photoUrl
+            ? <span className="relative shrink-0"><Photo item={item} className={`h-24 w-24 rounded-2xl sm:h-28 sm:w-28 ${item.isAvailable ? '' : 'opacity-50 grayscale'}`}/>{item.isAvailable && <span className="absolute -bottom-1.5 -right-1.5 rounded-[10px] border-2 border-canvas dark:border-surface-dark">{add}</span>}</span>
+            : item.isAvailable && <span className="shrink-0 self-end">{add}</span>}
+    </button>;
+}
+
+function ChefPick({item, currency, onOpen}: {item: PublicMenuItem; currency: string; onOpen: () => void}) {
+    const t = useTranslations('recommendation');
+    const limits = [item.stockCount != null && t('remaining', {n: item.stockCount}), item.availableTo && t('until', {time: item.availableTo})].filter(Boolean);
+    return <button onClick={onOpen} className="grid w-full grid-cols-[minmax(0,1fr)_40%] overflow-hidden rounded-2xl text-left" style={brandTint}>
+        <span className="flex min-h-[168px] flex-col p-4 sm:p-5">
+            <span className="text-lg font-semibold leading-6 text-ink dark:text-white">{item.name}</span>
+            {item.description && <span className="mt-1 line-clamp-3 text-sm leading-5 text-body dark:text-gray-300">{item.description}</span>}
+            <span className="mt-auto pt-3"><span className="text-base font-semibold text-ink dark:text-white">{formatCents(item.priceCents, currency)}</span>{limits.length > 0 && <span className="mt-0.5 block text-sm text-body dark:text-gray-300">{limits.join(', ')}</span>}</span>
+        </span>
+        <span className="relative"><Photo item={item} className="absolute inset-0 h-full w-full"/></span>
+    </button>;
+}
+
+function TagPicker({title, tags, selected, onToggle}: {title: string; tags: Tag[]; selected: string[]; onToggle: (id: string) => void}) {
+    if (tags.length === 0) return null;
+    return <fieldset>
+        <legend className="text-sm font-medium text-ink dark:text-white">{title}</legend>
+        <div className="mt-2 flex flex-wrap gap-2">{tags.map((tag) => {
+            const on = selected.includes(tag.id);
+            return <button key={tag.id} type="button" aria-pressed={on} onClick={() => onToggle(tag.id)} className={`min-h-11 rounded-lg border px-3.5 text-sm font-medium transition-colors ${on ? 'border-ink bg-ink text-white dark:border-white dark:bg-white dark:text-ink' : 'border-hairline text-ink dark:border-white/15 dark:text-white'}`}>{tag.label}</button>;
+        })}</div>
+    </fieldset>;
+}
+
+/** Sticky row of categories that follows the page as the guest scrolls. */
+function CategoryBar({categories, label, children}: {categories: PublicCategory[]; label: string; children?: React.ReactNode}) {
+    const [active, setActive] = useState(categories[0].id);
+    const row = useRef<HTMLDivElement>(null);
+    const jumpingUntil = useRef(0); // a tap already chose the category; ignore the ones scrolled past
+
+    useEffect(() => {
+        const observer = new IntersectionObserver((entries) => {
+            const entered = entries.find((entry) => entry.isIntersecting);
+            if (entered && Date.now() > jumpingUntil.current) setActive(entered.target.id.slice(4));
+        }, {rootMargin: '-80px 0px -65% 0px'});
+        for (const {id} of categories) {
+            const section = document.getElementById(`cat-${id}`);
+            if (section) observer.observe(section);
+        }
+        return () => observer.disconnect();
+        // The bar is keyed by the category ids, so the list never changes under it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    useEffect(() => {
+        const bar = row.current;
+        const tab = bar?.querySelector<HTMLElement>('[aria-current]');
+        if (bar && tab) bar.scrollTo({left: tab.offsetLeft - bar.clientWidth / 2 + tab.clientWidth / 2, behavior: 'smooth'});
+    }, [active]);
+
+    function jump(id: string) {
+        jumpingUntil.current = Date.now() + 900;
+        setActive(id);
+        const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        document.getElementById(`cat-${id}`)?.scrollIntoView({behavior: calm ? 'auto' : 'smooth', block: 'start'});
+    }
+
+    return <nav aria-label={label} className="sticky top-0 z-10 mt-6 border-b border-hairline bg-canvas dark:border-white/10 dark:bg-surface-dark">
+        <div className="flex items-center md:px-3">
+            <div ref={row} className="relative flex min-w-0 flex-1 overflow-x-auto px-1 [scrollbar-width:none] md:px-0">
+                {categories.map(({id, name}) => <button key={id} onClick={() => jump(id)} aria-current={active === id ? 'true' : undefined}
+                    className={`min-h-[52px] shrink-0 border-b-[3px] px-3 pt-[3px] text-[15px] font-medium transition-colors ${active === id ? 'text-ink dark:text-white' : 'border-transparent text-muted hover:text-ink dark:hover:text-white'}`}
+                    style={active === id ? {borderColor: 'var(--brand-color)'} : undefined}>{name}</button>)}
+            </div>
+            {children && <div className="shrink-0 border-l border-hairline px-1 dark:border-white/10">{children}</div>}
+        </div>
+    </nav>;
 }

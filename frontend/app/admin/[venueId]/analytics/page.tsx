@@ -1,351 +1,170 @@
 'use client';
 
-import {use, useState} from 'react';
-import {Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis,} from 'recharts';
-import {Star} from 'lucide-react';
+import {use, useState, type ReactNode} from 'react';
+import {Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis} from 'recharts';
+import {Download, Star} from 'lucide-react';
 
 import {useAnalytics} from '@/hooks/useAnalytics';
 import {useVenueCurrency} from '@/hooks/useVenueCurrency';
+import {useExportOrdersCsv} from '@/hooks/useExportOrdersCsv';
 import {formatCents} from '@/lib/money';
-import {RequireOwnerOrManager} from "@/components/RequireOwnerOrManager";
-import {useExportOrdersCsv} from "@/hooks/useExportOrdersCsv";
+import {RequireOwnerOrManager} from '@/components/RequireOwnerOrManager';
+import {PageHeader, PageLoading} from '@/components/PageHeader';
+import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/Popover';
+import {useTheme} from '@/components/ThemeProvider';
 
-export default function AnalyticsPage({
-                                          params,
-                                      }: {
-    params: Promise<{ venueId: string }>;
-}) {
+const hourLabel = (hour: number) => `${String(hour).padStart(2, '0')}:00`;
+
+/** From the first hour with orders to the last. Quiet hours in between stay as
+ * real zeros, so lunch and dinner do not run together. */
+function fillHours(hours: {hour: number; count: number}[]) {
+    const counts = new Map(hours.filter(({count}) => Number(count) > 0).map(({hour, count}) => [Number(hour), Number(count)]));
+    if (!counts.size) return [];
+    const first = Math.min(...counts.keys());
+    const last = Math.max(...counts.keys());
+    return Array.from({length: last - first + 1}, (_, i) => ({hour: first + i, count: counts.get(first + i) ?? 0}));
+}
+
+export default function AnalyticsPage({params}: {params: Promise<{venueId: string}>}) {
     const {venueId} = use(params);
-
     const currency = useVenueCurrency(venueId);
-    const exportCsvMutation = useExportOrdersCsv(venueId);
-    const [exportSince, setExportSince] = useState('');
-    const [exportUntil, setExportUntil] = useState('');
+    const {isLoading, summary, avgReady, turnover, bestSellers, busiestTables, busiestHours, feedback, staffPerformance} = useAnalytics(venueId);
 
-    const {
-        isLoading,
-        summary,
-        avgReady,
-        turnover,
-        bestSellers,
-        busiestTables,
-        busiestHours,
-        feedback,
-        staffPerformance,
-    } = useAnalytics(venueId);
+    if (isLoading || !summary) return <PageLoading label="Loading analytics"/>;
 
-    if (isLoading || !summary) {
-        return (
-            <div className="p-8 text-muted-soft">
-                Loading analytics…
-            </div>
-        );
-    }
+    const money = (cents: number) => formatCents(cents, currency);
 
     return (
         <RequireOwnerOrManager venueId={venueId}>
-            <div className="mx-auto max-w-7xl space-y-7 p-4 sm:p-6 lg:p-8">
-                {/* Header */}
-                <div className="flex flex-wrap items-end justify-between gap-4">
-                    <div><p className="text-sm font-medium text-muted">Your service at a glance</p><h1 className="mt-1 text-3xl">Analytics</h1><p className="mt-1 text-sm text-muted">Understand what’s working and when your team is busiest.</p></div>
+            <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
+                <PageHeader title="Analytics" actions={<ExportOrders venueId={venueId}/>}/>
 
-                    <div className="flex flex-wrap items-center gap-2">
-                        <input type="date" value={exportSince} onChange={(e) => setExportSince(e.target.value)} className="input text-sm" />
-                        <span className="text-sm text-gray-400">to</span>
-                        <input type="date" value={exportUntil} onChange={(e) => setExportUntil(e.target.value)} className="input text-sm" />
-                        <button
-                            onClick={() => exportCsvMutation.mutate({ since: exportSince || undefined, until: exportUntil || undefined })}
-                            disabled={exportCsvMutation.isPending}
-                            className="btn-secondary text-sm disabled:opacity-50"
-                        >
-                            {exportCsvMutation.isPending ? 'Exporting…' : 'Export CSV'}
-                        </button>
-                    </div>
+                <dl className="card grid grid-cols-2 gap-px overflow-hidden !border-0 bg-hairline !p-px dark:bg-white/10 lg:grid-cols-4">
+                    <Stat label="Revenue today" value={money(summary.revenueTodayCents)}/>
+                    <Stat label="Orders today" value={summary.ordersToday}/>
+                    <Stat label="Revenue this week" value={money(summary.revenueThisWeekCents)}/>
+                    <Stat label="Orders this week" value={summary.ordersThisWeek}/>
+                </dl>
+
+                <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+                    <OrdersByHour hours={fillHours(busiestHours)}/>
+
+                    <dl className="card grid content-start !p-0 sm:grid-cols-3 sm:divide-x sm:divide-hairline-soft xl:grid-cols-1 xl:divide-x-0 xl:divide-y dark:sm:divide-white/10">
+                        <Service label="From order to ready" value={avgReady?.avgMinutes != null ? `${avgReady.avgMinutes} min` : '—'} hint={avgReady?.sampleSize ? `Average of ${avgReady.sampleSize} orders` : 'No finished orders yet'}/>
+                        <Service label="Time at the table" value={turnover?.avgMinutes != null ? `${turnover.avgMinutes} min` : '—'} hint={turnover?.sampleSize ? `Average of ${turnover.sampleSize} visits` : 'No finished visits yet'}/>
+                        <Service label="Guest rating" value={feedback?.avgRating ? <>{feedback.avgRating}<span className="text-base font-normal text-muted"> of 5</span></> : '—'} hint={feedback?.totalRatings ? `From ${feedback.totalRatings} ratings` : 'No ratings yet'}/>
+                    </dl>
                 </div>
 
-                {/* Summary */}
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    <StatCard
-                        label="Orders today"
-                        value={summary.ordersToday.toString()}
-                    />
-
-                    <StatCard
-                        label="Revenue today"
-                        value={formatCents(
-                            summary.revenueTodayCents,
-                            currency
-                        )}
-                    />
-
-                    <StatCard
-                        label="Orders this week"
-                        value={summary.ordersThisWeek.toString()}
-                    />
-
-                    <StatCard
-                        label="Revenue this week"
-                        value={formatCents(
-                            summary.revenueThisWeekCents,
-                            currency
-                        )}
-                    />
+                <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
+                    <Ranking title="Best-selling dishes" rows={bestSellers.map((item: any) => ({key: item.menuItemId, name: item.name, amount: Number(item.quantitySold), text: `${item.quantitySold} sold`, detail: money(item.revenueCents)}))}/>
+                    <Ranking title="Busiest tables" rows={busiestTables.map((table: any) => ({key: table.tableId, name: table.label, amount: Number(table.orderCount), text: `${table.orderCount} orders`}))}/>
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                <section className="card md:col-span-2 xl:col-span-3">
-                    <h2 className="text-lg">Staff activity</h2>
-                    <p className="mt-1 text-sm text-muted">Orders taken, sales handled, and order updates by team member.</p>
-                    <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{staffPerformance.map((member: any) => <div key={member.userId} className="rounded-xl border border-hairline p-3 dark:border-white/10"><p className="font-medium">{member.name}</p><p className="mt-1 text-sm text-muted">{member.ordersTaken} orders · {formatCents(member.salesCents, currency)} sales · {member.orderUpdates} updates</p></div>)}</div>
+                <section className="card !p-0">
+                    <h2 className="px-4 pb-3 pt-4 text-base sm:px-5">Staff activity</h2>
+                    {staffPerformance.length === 0 ? <p className="px-4 pb-6 text-sm text-muted sm:px-5">Orders taken by your team show up here.</p> :
+                        <table className="w-full text-sm">
+                            <thead><tr className="border-b border-hairline text-left text-muted dark:border-white/10">
+                                <th scope="col" className="py-2 pl-4 font-medium sm:pl-5">Name</th>
+                                <th scope="col" className="px-2 py-2 text-right font-medium">Orders</th>
+                                <th scope="col" className="px-2 py-2 text-right font-medium">Sales</th>
+                                <th scope="col" className="hidden py-2 pl-2 pr-5 text-right font-medium sm:table-cell">Status updates</th>
+                            </tr></thead>
+                            <tbody className="divide-y divide-hairline-soft dark:divide-white/[0.07]">{staffPerformance.map((member: any) => <tr key={member.userId} className="text-ink dark:text-white">
+                                <th scope="row" className="max-w-0 truncate py-3 pl-4 text-left font-medium sm:pl-5" style={{width: '50%'}}>{member.name}</th>
+                                <td className="tnum px-2 py-3 text-right">{member.ordersTaken}</td>
+                                <td className="tnum whitespace-nowrap py-3 pl-2 pr-4 text-right sm:pr-2">{money(member.salesCents)}</td>
+                                <td className="tnum hidden py-3 pl-2 pr-5 text-right sm:table-cell">{member.orderUpdates}</td>
+                            </tr>)}</tbody>
+                        </table>}
                 </section>
-                {/* Average ready time */}
-                <div className="card border-l-4 border-l-primary">
-                    <h2 className="text-sm font-medium text-muted">
-                        Avg. time from Received to Ready
-                    </h2>
 
-                    <p className="mt-1 text-3xl font-semibold text-ink dark:text-white">
-                        {avgReady?.avgMinutes != null
-                            ? `${avgReady.avgMinutes} min`
-                            : '—'}
-                    </p>
-
-                    {avgReady && avgReady.sampleSize > 0 && (
-                        <p className="text-xs text-muted-soft">
-                            based on {avgReady.sampleSize} orders
-                        </p>
-                    )}
-                </div>
-
-                {/* Average table turnover */}
-                <div className="card">
-                    <h2 className="text-sm font-medium text-muted">
-                        Avg. table turnover
-                    </h2>
-
-                    <p className="mt-1 text-3xl font-semibold text-ink dark:text-white">
-                        {turnover?.avgMinutes != null
-                            ? `${turnover.avgMinutes} min`
-                            : '—'}
-                    </p>
-
-                    {turnover && turnover.sampleSize > 0 && (
-                        <p className="text-xs text-muted-soft">
-                            based on {turnover.sampleSize} completed visits
-                        </p>
-                    )}
-                </div>
-
-                {/* Guest satisfaction */}
-                <div className="card">
-                    <h2 className="text-sm font-medium text-muted">
-                        Guest satisfaction
-                    </h2>
-
-                    <div className="mt-1 flex items-center gap-2">
-                    <span className="text-3xl font-semibold text-ink dark:text-white">
-                        {feedback?.avgRating ?? '—'}
-                    </span>
-
-                        <Star
-                            className="h-6 w-6 text-warning"
-                            style={{fill: 'currentColor'}}
-                            aria-hidden
-                        />
-                    </div>
-
-                    {(feedback?.totalRatings ?? 0) > 0 && (
-                        <p className="text-xs text-muted-soft">
-                            from {feedback?.totalRatings} ratings
-                        </p>
-                    )}
-
-                    {feedback?.recent && feedback.recent.length > 0 ? (
-                        <ul className="mt-3 space-y-2 divide-y divide-hairline-soft dark:divide-gray-800">
-                            {feedback.recent.map(
-                                (rating: any, index: number) => (
-                                    <li
-                                        key={index}
-                                        className="pt-2 text-sm first:pt-0"
-                                    >
-                                        <div className="flex items-center gap-2">
-                                        <span className="font-medium text-ink dark:text-white">
-                                            #{rating.orderNumber}
-                                        </span>
-
-                                            <span className="flex items-center gap-0.5">
-                                            {Array.from({length: 5}).map(
-                                                (_, starIndex) => (
-                                                    <Star
-                                                        key={starIndex}
-                                                        className={`h-3.5 w-3.5 ${
-                                                            starIndex <
-                                                            rating.rating
-                                                                ? 'text-warning'
-                                                                : 'text-surface-strong dark:text-gray-700'
-                                                        }`}
-                                                        style={
-                                                            starIndex <
-                                                            rating.rating
-                                                                ? {
-                                                                    fill: 'currentColor',
-                                                                }
-                                                                : undefined
-                                                        }
-                                                        aria-hidden
-                                                    />
-                                                )
-                                            )}
-                                        </span>
-                                        </div>
-
-                                        {rating.comment && (
-                                            <p className="mt-0.5 text-muted">
-                                                "{rating.comment}"
-                                            </p>
-                                        )}
-                                    </li>
-                                )
-                            )}
-                        </ul>
-                    ) : (
-                        <p className="mt-2 text-sm text-muted-soft">
-                            No ratings yet.
-                        </p>
-                    )}
-                </div>
-
-                </div>
-
-                <div className="grid gap-4 xl:grid-cols-2">
-                {/* Best sellers */}
-                <div className="card">
-                    <h2 className="text-sm font-medium text-muted">
-                        Best-selling items
-                    </h2>
-
-                    {bestSellers.length === 0 ? (
-                        <p className="mt-2 text-sm text-muted-soft">
-                            No orders yet.
-                        </p>
-                    ) : (
-                        <ul className="mt-3 divide-y divide-hairline-soft dark:divide-gray-800">
-                            {bestSellers.map((item: any, index: number) => (
-                                <li
-                                    key={item.menuItemId}
-                                    className="flex items-center justify-between py-2"
-                                >
-                                <span className="text-sm text-ink dark:text-gray-100">
-                                    <span className="mr-2 text-muted-soft">
-                                        #{index + 1}
-                                    </span>
-
-                                    {item.name}
-                                </span>
-
-                                    <span className="text-sm text-muted">
-                                    {item.quantitySold} sold ·{' '}
-                                        {formatCents(
-                                            item.revenueCents,
-                                            currency
-                                        )}
-                                </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-
-                {/* Busiest tables */}
-                <div className="card">
-                    <h2 className="text-sm font-medium text-muted">
-                        Busiest tables
-                    </h2>
-
-                    {busiestTables.length === 0 ? (
-                        <p className="mt-2 text-sm text-muted-soft">
-                            No orders yet.
-                        </p>
-                    ) : (
-                        <ul className="mt-3 divide-y divide-hairline-soft dark:divide-gray-800">
-                            {busiestTables.map((table: any) => (
-                                <li
-                                    key={table.tableId}
-                                    className="flex items-center justify-between py-2 text-sm text-ink dark:text-gray-100"
-                                >
-                                    <span>{table.label}</span>
-
-                                    <span className="text-muted">
-                                    {table.orderCount} orders
-                                </span>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-
-                {/* Orders by hour */}
-                <div className="card">
-                    <h2 className="text-sm font-medium text-muted">
-                        Orders by hour of day
-                    </h2>
-
-                    <div className="mt-3 h-56">
-                        <ResponsiveContainer
-                            width="100%"
-                            height="100%"
-                        >
-                            <BarChart data={busiestHours}>
-                                <XAxis
-                                    dataKey="hour"
-                                    tickFormatter={(hour) => `${hour}:00`}
-                                    fontSize={11}
-                                    stroke="currentColor"
-                                    className="text-muted-soft"
-                                />
-
-                                <YAxis
-                                    allowDecimals={false}
-                                    fontSize={11}
-                                    stroke="currentColor"
-                                    className="text-muted-soft"
-                                />
-
-                                <Tooltip
-                                    labelFormatter={(hour) => `${hour}:00`}
-                                />
-
-                                <Bar
-                                    dataKey="count"
-                                    fill="#657b3e"
-                                    radius={[3, 3, 0, 0]}
-                                />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
-                </div>
+                {feedback?.recent?.length > 0 && <section className="card !p-0">
+                    <h2 className="px-4 pb-1 pt-4 text-base sm:px-5">Latest guest feedback</h2>
+                    <ul className="divide-y divide-hairline-soft dark:divide-white/[0.07]">
+                        {feedback.recent.map((rating: any, index: number) => <li key={index} className="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:items-start sm:gap-5 sm:px-5">
+                            <span className="flex shrink-0 items-center gap-3">
+                                <span className="flex gap-0.5" role="img" aria-label={`${rating.rating} of 5 stars`}>{[1, 2, 3, 4, 5].map(star => <Star key={star} aria-hidden className={`h-4 w-4 ${star <= rating.rating ? 'fill-current text-warning' : 'text-surface-strong dark:text-white/15'}`}/>)}</span>
+                                <span className="text-muted">Order #{rating.orderNumber}</span>
+                            </span>
+                            {rating.comment && <p className="text-ink dark:text-gray-100">{rating.comment}</p>}
+                        </li>)}
+                    </ul>
+                </section>}
             </div>
         </RequireOwnerOrManager>
     );
 }
 
-function StatCard({
-                      label,
-                      value,
-                  }: {
-    label: string;
-    value: string;
-}) {
-    return (
-        <div className="card !p-4">
-            <p className="text-xs font-medium text-muted">
-                {label}
-            </p>
+function Stat({label, value}: {label: string; value: ReactNode}) {
+    return <div className="flex flex-col bg-canvas p-4 first:rounded-tl-xl dark:bg-surface-dark-elevated sm:p-5">
+        <dt className="text-sm text-muted">{label}</dt>
+        <dd className="mt-1 text-xl font-semibold text-ink dark:text-white sm:text-2xl">{value}</dd>
+    </div>;
+}
 
-            <p className="mt-1 text-2xl font-semibold text-ink dark:text-white">
-                {value}
-            </p>
-        </div>
-    );
+function Service({label, value, hint}: {label: string; value: ReactNode; hint: string}) {
+    return <div className="border-b border-hairline-soft p-4 last:border-b-0 dark:border-white/10 sm:border-b-0 sm:p-5">
+        <dt className="text-sm text-muted">{label}</dt>
+        <dd className="mt-1 text-2xl font-semibold text-ink dark:text-white">{value}</dd>
+        <dd className="mt-0.5 text-sm text-muted">{hint}</dd>
+    </div>;
+}
+
+function OrdersByHour({hours}: {hours: {hour: number; count: number}[]}) {
+    const dark = useTheme().theme === 'dark';
+    const ink = dark ? '#a9ada2' : '#5f635a';
+    const total = hours.reduce((sum, {count}) => sum + count, 0);
+    const peak = hours.reduce((best, hour) => hour.count > best.count ? hour : best, {hour: 0, count: 0});
+    return <section className="card !p-4 sm:!p-5">
+        <h2 className="text-base">Orders by hour of day</h2>
+        <p className="mt-0.5 text-sm text-muted">{total ? `Busiest around ${hourLabel(peak.hour)}, with ${peak.count} orders.` : 'No orders yet.'}</p>
+        {total > 0 && <>
+            <div className="mt-4 h-60" aria-hidden>
+                <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={hours} margin={{top: 4, right: 0, bottom: 0, left: -18}} barCategoryGap={3}>
+                        <CartesianGrid vertical={false} stroke={dark ? 'rgba(255,255,255,.08)' : '#ebede6'}/>
+                        <XAxis dataKey="hour" tickFormatter={hourLabel} tick={{fontSize: 12, fill: ink}} tickLine={false} axisLine={{stroke: dark ? 'rgba(255,255,255,.2)' : '#c9cdc0'}} minTickGap={16}/>
+                        <YAxis allowDecimals={false} tick={{fontSize: 12, fill: ink}} tickLine={false} axisLine={false}/>
+                        <Tooltip cursor={{fill: dark ? 'rgba(255,255,255,.06)' : 'rgba(25,27,25,.05)'}} content={({active, payload, label}) => active && payload?.length
+                            ? <div className="rounded-lg border border-hairline bg-canvas px-3 py-2 text-sm shadow-elevated dark:border-white/10 dark:bg-surface-dark-elevated"><span className="font-semibold text-ink dark:text-white">{payload[0].value} orders</span><span className="block text-muted">{hourLabel(Number(label))} to {hourLabel((Number(label) + 1) % 24)}</span></div> : null}/>
+                        <Bar dataKey="count" fill={dark ? '#a9cf67' : '#657b3e'} radius={[4, 4, 0, 0]} maxBarSize={36} isAnimationActive={false}/>
+                    </BarChart>
+                </ResponsiveContainer>
+            </div>
+            <table className="sr-only"><caption>Orders by hour of day</caption><thead><tr><th scope="col">Hour</th><th scope="col">Orders</th></tr></thead><tbody>{hours.map(({hour, count}) => <tr key={hour}><th scope="row">{hourLabel(hour)}</th><td>{count}</td></tr>)}</tbody></table>
+        </>}
+    </section>;
+}
+
+function Ranking({title, rows}: {title: string; rows: {key: string; name: string; amount: number; text: string; detail?: string}[]}) {
+    const top = Math.max(1, ...rows.map(row => row.amount));
+    return <section className="card !p-4 sm:!p-5">
+        <h2 className="text-base">{title}</h2>
+        {rows.length === 0 ? <p className="mt-2 text-sm text-muted">No orders yet.</p> : <ol className="mt-3 space-y-3.5">
+            {rows.map(row => <li key={row.key} className="text-sm">
+                <div className="flex items-baseline gap-3">
+                    <span className="min-w-0 flex-1 truncate font-medium text-ink dark:text-white">{row.name}</span>
+                    <span className="tnum text-muted">{row.text}</span>
+                    {row.detail && <span className="tnum min-w-[5.5rem] text-right font-medium text-ink dark:text-white">{row.detail}</span>}
+                </div>
+                <div className="mt-1.5 h-1.5 rounded-sm bg-surface-card dark:bg-white/[0.07]" aria-hidden><div className="h-full rounded-sm bg-primary dark:bg-[#a9cf67]" style={{width: `${Math.max(2, row.amount / top * 100)}%`}}/></div>
+            </li>)}
+        </ol>}
+    </section>;
+}
+
+function ExportOrders({venueId}: {venueId: string}) {
+    const exportMutation = useExportOrdersCsv(venueId);
+    const [since, setSince] = useState('');
+    const [until, setUntil] = useState('');
+    return <Popover>
+        <PopoverTrigger className="btn-secondary"><Download className="h-4 w-4" aria-hidden/>Export orders</PopoverTrigger>
+        <PopoverContent align="end" className="w-[min(calc(100vw-1.5rem),20rem)] space-y-4 p-4">
+            <div><label htmlFor="export-from" className="field-label">From</label><input id="export-from" type="date" value={since} max={until || undefined} onChange={(e) => setSince(e.target.value)} className="input"/></div>
+            <div><label htmlFor="export-to" className="field-label">To</label><input id="export-to" type="date" value={until} min={since || undefined} onChange={(e) => setUntil(e.target.value)} className="input"/><p className="field-hint">Leave both empty to export everything.</p></div>
+            <button onClick={() => exportMutation.mutate({since: since || undefined, until: until || undefined})} disabled={exportMutation.isPending} className="btn-primary w-full">{exportMutation.isPending ? 'Exporting…' : 'Download CSV'}</button>
+        </PopoverContent>
+    </Popover>;
 }

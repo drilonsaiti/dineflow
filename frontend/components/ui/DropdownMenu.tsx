@@ -30,7 +30,7 @@ export const DropdownMenuItem = forwardRef<
 >(({ className = '', ...props }, ref) => (
     <DropdownMenuPrimitive.Item
         ref={ref}
-        className={`flex min-h-[36px] cursor-pointer select-none items-center rounded-md px-3 py-1.5 text-sm text-ink
+        className={`flex min-h-[44px] cursor-pointer select-none items-center gap-2.5 sm:min-h-[40px] rounded-md px-3 py-1.5 text-sm text-ink
       outline-none data-[highlighted]:bg-surface-card
       dark:text-gray-100 dark:data-[highlighted]:bg-white/10 ${className}`}
         {...props}

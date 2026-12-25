@@ -1,13 +1,14 @@
 'use client';
 
-import {useRef, useState} from 'react';
-import {ChevronDown} from 'lucide-react';
+import {useId, useRef, useState} from 'react';
+import {ChevronDown, X} from 'lucide-react';
 import {centsToInput, inputToCents} from '@/lib/money';
 import {MenuItem} from '@/types/menu';
 import {ModifierGroup} from '@/types/modifier';
 import {useToast} from '@/components/ui/Toast';
 import {Checkbox} from '@/components/ui/Checkbox';
 import {useSaveItem} from '@/hooks/useMenu';
+import {AVAILABLE_LANGUAGES} from '@/lib/languages';
 import {useVenueBasics} from "@/hooks/useVenueBasics";
 
 type Props = {
@@ -37,10 +38,14 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
     const [availableTo, setAvailableTo] = useState(existing?.availableTo ?? '');
     const [isChefRecommendation, setIsChefRecommendation] = useState(existing?.isChefRecommendation ?? false);
     const [translations, setTranslations] = useState<Record<string, { name?: string; description?: string }>>(existing?.translations ?? {});
-    const [translationLang, setTranslationLang] = useState('es');
+    const [chosenLang, setTranslationLang] = useState('');
     const { data: venueBasics } = useVenueBasics(venueId);
-    const configuredLanguages = venueBasics?.supportedLanguages ?? [];
+    const configuredLanguages: string[] = venueBasics?.supportedLanguages ?? [];
+    // Start on a language this venue really uses.
+    const translationLang = configuredLanguages.includes(chosenLang) ? chosenLang : configuredLanguages[0] ?? '';
+    const languageName = (code: string) => AVAILABLE_LANGUAGES.find((language) => language.code === code)?.label ?? code.toUpperCase();
 
+    const formId = useId();
     const fileInputRef = useRef<HTMLInputElement>(null);
     const showToast = useToast();
     const saveItemMutation = useSaveItem(venueId);
@@ -83,7 +88,7 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
         e.preventDefault();
 
         if (!name.trim() || !price) {
-            showToast('Item name and price are required', 'error');
+            showToast('Add a dish name and a price', 'error');
             return;
         }
 
@@ -117,7 +122,7 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
 
         try {
             await saveItemMutation.mutateAsync({itemId: existing?.id, payload});
-            showToast(existing ? 'Menu item updated successfully' : 'Menu item created successfully', 'success');
+            showToast(existing ? 'Changes saved' : 'Dish added', 'success');
             onDone();
         } catch (err: unknown) {
             showToast(
@@ -150,7 +155,7 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
 
             const {url} = await res.json();
             setPhotoUrl(url);
-            showToast('Photo uploaded successfully', 'success');
+            showToast('Photo uploaded', 'success');
         } catch (err: unknown) {
             showToast(err instanceof Error ? err.message : 'Failed to upload photo', 'error');
         } finally {
@@ -160,53 +165,53 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
     }
 
     return (
-        <form onSubmit={submit} className="mt-3 space-y-4 rounded-lg bg-surface-card p-4 dark:bg-surface-dark-elevated">
+        <form onSubmit={submit} className="space-y-5 border-b border-hairline bg-surface-soft p-4 dark:border-white/10 dark:bg-white/[0.03] sm:p-5">
             <div className="flex gap-3">
                 <div className="flex-1">
-                    <label className="block text-xs font-medium text-muted">Item name</label>
-                    <input className="input mt-1" value={name} onChange={(e) => setName(e.target.value)}/>
+                    <label htmlFor={`${formId}-1`} className="field-label">Dish name</label>
+                    <input id={`${formId}-1`} className="input" value={name} onChange={(e) => setName(e.target.value)}/>
                 </div>
                 <div className="w-28">
-                    <label className="block text-xs font-medium text-muted">Price</label>
-                    <input className="input mt-1" value={price} onChange={(e) => setPrice(e.target.value)}
+                    <label htmlFor={`${formId}-2`} className="field-label">Price</label>
+                    <input id={`${formId}-2`} className="input" value={price} onChange={(e) => setPrice(e.target.value)}
                            placeholder="12.50" inputMode="decimal"/>
                 </div>
             </div>
 
-            <label className="flex cursor-pointer select-none items-center gap-2 text-sm text-ink dark:text-white">
+            <label className="flex min-h-11 cursor-pointer select-none items-center gap-2.5 text-sm text-ink dark:text-white">
                 <Checkbox checked={isChefRecommendation} onCheckedChange={(checked) => setIsChefRecommendation(checked === true)} />
                 Chef’s recommendation
             </label>
 
             <div className="flex gap-3">
                 <div className="flex-1">
-                    <label className="block text-xs font-medium text-muted">Available from (optional)</label>
-                    <input type="time" className="input mt-1" value={availableFrom}
+                    <label htmlFor={`${formId}-3`} className="field-label">Available from (optional)</label>
+                    <input id={`${formId}-3`} type="time" className="input" value={availableFrom}
                            onChange={(e) => setAvailableFrom(e.target.value)}/>
                 </div>
                 <div className="flex-1">
-                    <label className="block text-xs font-medium text-muted">Available until</label>
-                    <input type="time" className="input mt-1" value={availableTo}
+                    <label htmlFor={`${formId}-4`} className="field-label">Available until</label>
+                    <input id={`${formId}-4`} type="time" className="input" value={availableTo}
                            onChange={(e) => setAvailableTo(e.target.value)}/>
                 </div>
             </div>
 
             <div>
-                <label className="block text-xs font-medium text-muted">Description</label>
-                <textarea className="input mt-1" value={description} onChange={(e) => setDescription(e.target.value)}
+                <label htmlFor={`${formId}-5`} className="field-label">Description</label>
+                <textarea id={`${formId}-5`} className="input" value={description} onChange={(e) => setDescription(e.target.value)}
                           rows={2}/>
             </div>
 
             <div>
-                <label className="block text-xs font-medium text-muted">Photo</label>
+                <label className="field-label">Photo</label>
                 <div className="mt-1 flex items-center gap-3">
                     {photoUrl ? (
-                        <img src={photoUrl} alt="" className="h-16 w-16 rounded-md object-cover"/>
+                        <img src={photoUrl} alt="" className="h-16 w-16 rounded-lg object-cover"/>
                     ) : (
-                        <div className="h-16 w-16 rounded-md bg-surface-strong dark:bg-surface-dark-elevated"/>
+                        <div className="h-16 w-16 rounded-lg border border-dashed border-muted-soft/50"/>
                     )}
                     <button type="button" onClick={() => fileInputRef.current?.click()} disabled={uploading}
-                            className="btn-secondary px-3 py-1.5 text-sm">
+                            className="btn-secondary">
                         {uploading ? 'Uploading…' : photoUrl ? 'Replace photo' : 'Upload photo'}
                     </button>
                     <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
@@ -214,20 +219,20 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
                 </div>
             </div>
 
-            <details className="group rounded-lg border border-hairline bg-canvas p-3 dark:border-white/10 dark:bg-surface-dark">
-                <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-ink marker:hidden dark:text-white"><span className="min-w-0 flex-1">More options <span className="ml-1 text-xs font-normal text-muted">stock, add-ons and translations</span></span><ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden /></summary>
-                <div className="mt-4 space-y-4">
+            <details className="group rounded-xl border border-hairline bg-canvas px-4 py-1 dark:border-white/10 dark:bg-surface-dark">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium text-ink marker:hidden dark:text-white"><span className="min-w-0 flex-1">More options <span className="ml-1 text-sm font-normal text-muted">stock, add-ons and translations</span></span><ChevronDown className="h-4 w-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-180" aria-hidden /></summary>
+                <div className="space-y-5 pb-4 pt-3">
 
             <div className="flex gap-3">
                 <div className="flex-1">
-                    <label className="block text-xs font-medium text-muted">Track stock? (optional)</label>
-                    <input type="number" min={0} className="input mt-1" placeholder="Leave blank = unlimited"
+                    <label htmlFor={`${formId}-6`} className="field-label">Track stock? (optional)</label>
+                    <input id={`${formId}-6`} type="number" min={0} className="input" placeholder="Leave blank = unlimited"
                            value={stockCount} onChange={(e) => setStockCount(e.target.value)}/>
                 </div>
                 {stockCount !== '' && (
                     <div className="w-32">
-                        <label className="block text-xs font-medium text-muted">Low stock warning at</label>
-                        <input type="number" min={0} className="input mt-1" placeholder="5" value={lowStockThreshold}
+                        <label htmlFor={`${formId}-7`} className="field-label">Low stock warning at</label>
+                        <input id={`${formId}-7`} type="number" min={0} className="input" placeholder="5" value={lowStockThreshold}
                                onChange={(e) => setLowStockThreshold(e.target.value)}/>
                     </div>
                 )}
@@ -235,60 +240,56 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
 
             <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                    <p className="text-xs font-medium text-muted">Modifier groups (size, add-ons…)</p>
-                    <button type="button" className="text-sm font-medium text-ink hover:underline dark:text-white"
-                            onClick={addGroup}>
-                        + Add group
+                    <p className="text-sm font-medium text-ink dark:text-white">Choices, such as size or extras</p>
+                    <button type="button" className="btn-ghost text-primary-active dark:text-lime" onClick={addGroup}>
+                        Add group
                     </button>
                 </div>
 
                 {groups.map((group, gi) => (
-                    <div key={gi} className="card space-y-2 p-3">
+                    <div key={gi} className="card space-y-3 !p-3">
                         <div className="flex flex-wrap items-center gap-2">
                             <input
-                                className="input min-w-[140px] flex-1 py-1 text-sm"
+                                className="input min-w-[140px] flex-1"
                                 placeholder="Group name, e.g. Size"
                                 value={group.name}
                                 onChange={(e) => updateGroup(gi, {name: e.target.value})}
                             />
-                            <button type="button" className="shrink-0 text-xs font-medium text-error" onClick={() => removeGroup(gi)}>Remove</button>
+                            <button type="button" className="btn-ghost-danger shrink-0" onClick={() => removeGroup(gi)}>Remove</button>
                         </div>
-                        <div className="flex flex-wrap items-center gap-3 text-xs">
+                        <div className="flex flex-wrap items-center gap-4 text-sm">
                             <label className="flex cursor-pointer select-none items-center gap-1.5 text-muted">
                                 <Checkbox checked={group.isRequired} onCheckedChange={(checked) => updateGroup(gi, {isRequired: checked === true})} />
                                 Required
                             </label>
                             <label className="flex items-center gap-1.5 text-muted">
                                 Min
-                                <input type="number" className="input w-14 py-1 text-xs" value={group.minSelect} onChange={(e) => updateGroup(gi, {minSelect: Number(e.target.value)})} />
+                                <input type="number" className="input !w-20" value={group.minSelect} onChange={(e) => updateGroup(gi, {minSelect: Number(e.target.value)})} />
                             </label>
                             <label className="flex items-center gap-1.5 text-muted">
                                 Max
-                                <input type="number" className="input w-14 py-1 text-xs" value={group.maxSelect} onChange={(e) => updateGroup(gi, {maxSelect: Number(e.target.value)})} />
+                                <input type="number" className="input !w-20" value={group.maxSelect} onChange={(e) => updateGroup(gi, {maxSelect: Number(e.target.value)})} />
                             </label>
                         </div>
 
                         <div className="space-y-1 pl-2">
                             {group.options.map((option, oi) => (
                                 <div key={oi} className="flex items-center gap-2">
-                                    <input className="input flex-1 py-1 text-sm" placeholder="Option name, e.g. Large"
+                                    <input className="input min-w-0 flex-1" placeholder="Option name, e.g. Large"
                                            value={option.name}
                                            onChange={(e) => updateOption(gi, oi, {name: e.target.value})}/>
                                     <input
-                                        className="input w-20 py-1 text-sm"
+                                        className="input w-24"
                                         placeholder="+1.50"
                                         value={centsToInput(option.priceDeltaCents)}
                                         onChange={(e) => updateOption(gi, oi, {priceDeltaCents: inputToCents(e.target.value || '0')})}
                                     />
-                                    <button type="button" className="text-xs font-medium text-error"
-                                            onClick={() => removeOption(gi, oi)}>Remove
-                                    </button>
+                                    <button type="button" className="icon-btn" aria-label={`Remove ${option.name || 'option'}`} onClick={() => removeOption(gi, oi)}><X className="h-4 w-4" aria-hidden/></button>
                                 </div>
                             ))}
                             <button type="button"
-                                    className="text-xs font-medium text-ink hover:underline dark:text-white"
-                                    onClick={() => addOption(gi)}>
-                                + Add option
+                                    className="btn-ghost -ml-3 text-primary-active dark:text-lime" onClick={() => addOption(gi)}>
+                                Add option
                             </button>
                         </div>
                     </div>
@@ -297,7 +298,7 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
 
             {venueTags.length > 0 && (
                 <div>
-                    <p className="text-xs font-medium text-muted">Tags</p>
+                    <p className="text-sm font-medium text-ink dark:text-white">Tags</p>
                     <div className="mt-1 flex flex-wrap gap-2">
                         {venueTags.map((tag) => {
                             const checked = selectedTagIds.includes(tag.id);
@@ -306,8 +307,8 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
                                     key={tag.id}
                                     type="button"
                                     onClick={() => setSelectedTagIds((prev) => (checked ? prev.filter((id) => id !== tag.id) : [...prev, tag.id]))}
-                                    className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                                        checked ? 'bg-ink text-white dark:bg-white dark:text-ink' : 'bg-surface-strong text-muted dark:bg-gray-700 dark:text-gray-300'
+                                    className={`min-h-11 rounded-lg border px-3.5 text-sm font-medium transition-colors ${
+                                        checked ? 'border-ink bg-ink text-white dark:border-lime dark:bg-lime dark:text-ink' : 'border-hairline bg-canvas text-ink dark:border-white/15 dark:bg-transparent dark:text-white'
                                     }`}
                                 >
                                     {tag.label}
@@ -319,10 +320,10 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
             )}
 
             <div>
-                <p className="text-xs font-medium text-muted">Translations (optional)</p>
+                <p className="text-sm font-medium text-ink dark:text-white">Translations (optional)</p>
                 {configuredLanguages.length === 0 ? (
-                    <p className="text-xs text-muted-soft">
-                        No additional languages configured yet — add some in venue Settings to enable translations.
+                    <p className="mt-1 text-sm text-muted">
+                        Choose your menu languages in Settings first, then add translations here.
                     </p>
                 ) : (
                     <div className="mt-1 flex flex-wrap gap-2">
@@ -331,13 +332,13 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
                                 key={l}
                                 type="button"
                                 onClick={() => setTranslationLang(l)}
-                                className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                                className={`min-h-11 rounded-lg border px-3.5 text-sm font-medium transition-colors ${
                                     translationLang === l
-                                        ? 'bg-ink text-white dark:bg-white dark:text-ink'
-                                        : 'bg-surface-strong text-muted dark:bg-gray-700 dark:text-gray-300'
+                                        ? 'border-ink bg-ink text-white dark:border-lime dark:bg-lime dark:text-ink'
+                                        : 'border-hairline bg-canvas text-ink dark:border-white/15 dark:bg-transparent dark:text-white'
                                 }`}
                             >
-                                {l.toUpperCase()}
+                                {languageName(l)}
                             </button>
                         ))}
                     </div>
@@ -346,14 +347,14 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
                     <>
                         <input
                             className="input mt-2"
-                            placeholder={`Name in ${translationLang.toUpperCase()}`}
+                            placeholder={`Name in ${languageName(translationLang)}`}
                             value={translations[translationLang]?.name ?? ''}
                             onChange={(e) => setTranslations((prev) => ({ ...prev, [translationLang]: { ...prev[translationLang], name: e.target.value } }))}
                         />
                         <textarea
                             className="input mt-2"
                             rows={2}
-                            placeholder={`Description in ${translationLang.toUpperCase()}`}
+                            placeholder={`Description in ${languageName(translationLang)}`}
                             value={translations[translationLang]?.description ?? ''}
                             onChange={(e) => setTranslations((prev) => ({ ...prev, [translationLang]: { ...prev[translationLang], description: e.target.value } }))}
                         />
@@ -366,9 +367,9 @@ export function ItemForm({venueId, categoryId, existing, venueTags, onDone}: Pro
 
             <div className="flex gap-2">
                 <button type="submit" disabled={saveItemMutation.isPending} className="btn-primary">
-                    {saveItemMutation.isPending ? 'Saving…' : existing ? 'Save changes' : 'Add item'}
+                    {saveItemMutation.isPending ? 'Saving…' : existing ? 'Save changes' : 'Add dish'}
                 </button>
-                <button type="button" className="text-sm text-muted" onClick={onDone}>Cancel</button>
+                <button type="button" className="btn-ghost" onClick={onDone}>Cancel</button>
             </div>
         </form>
     );

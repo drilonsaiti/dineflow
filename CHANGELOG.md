@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+### Interface refresh (December 2026)
+
+Look
+- One font (Onest, self-hosted) for Latin, Albanian and Macedonian text; the pages no longer wait for Google Fonts, and the Content Security Policy no longer allows them.
+- Shared page header, buttons, fields and colours on every staff page. The kitchen board uses the brand colours and now has a dark mode.
+- Guest buttons use the venue's colour with readable text on it, whatever colour the venue picks (`lib/brand.ts`).
+
+Guests
+- Menu: larger photos, categories that follow the page while scrolling, two columns on tablets and computers, dish details as a bottom sheet.
+- Cart: total and order button stay visible, notes open on request. Order page: the current status is the headline.
+- The table code form and its errors are translated into all six languages. Missing texts no longer show as codes such as `cart.phoneHint`.
+- The phone field no longer promises a text message, which the app does not send.
+- The cart empties as soon as the order is placed; it used to stay on screen for up to five seconds.
+
+Staff
+- "Place order" was hidden behind the bottom menu on phones and tablets, so staff could not tap it.
+- Saving Settings failed because the currency field emptied itself.
+- Tables are sorted 1, 2, 10 (not 1, 10, 2), grouped by area, and show waiting time and late orders.
+- The notification bell sits in the top bar or sidebar instead of covering buttons. The bottom menu has "More" for the management pages.
+- Settings has the logo upload again. In dark mode, switches show whether they are on.
+- Printed tickets, reports and QR codes leave out the app's menus.
+
 ### Review fixes (December 2026)
 
 Security

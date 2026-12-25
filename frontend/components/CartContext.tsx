@@ -1,6 +1,8 @@
 'use client';
 
 import {createContext, ReactNode, useContext, useEffect, useState} from 'react';
+import {ApiError} from '@/lib/api';
+import {getSessionToken} from '@/lib/session';
 import {
     SharedCartLine,
     useAddCartItem,
@@ -52,6 +54,9 @@ export function CartProvider({token, children}: { token: string; children: React
     }
 
     async function addLine(line: AddLineInput) {
+        // Same answer the server gives when the visit has ended, so the guest
+        // reads "ask for a code" instead of a generic error.
+        if (!getSessionToken(token)) throw new ApiError('This device is not paired', 410, {});
         await addMutation.mutateAsync({...line, addedByLabel: guestName || undefined});
     }
 

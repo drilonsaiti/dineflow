@@ -2,7 +2,8 @@
 
 import {use, useMemo, useState} from 'react';
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-import {ArrowLeft, ArrowRight, CalendarDays, Clock3, Handshake, MapPin, Plus, Sparkles} from 'lucide-react';
+import {ChevronLeft, ChevronRight, Plus} from 'lucide-react';
+import {PageHeader} from '@/components/PageHeader';
 import {api} from '@/lib/api';
 import {useCurrentUserId} from '@/hooks/useCurrentUser';
 import {useMyMembership} from '@/hooks/useVenues';
@@ -104,60 +105,89 @@ export default function SchedulePage({params}: {params: Promise<{venueId: string
         setSelectedDay(new Date(next.getFullYear(), next.getMonth(), 1));
     }
 
-    return <main className="mx-auto max-w-7xl space-y-6 p-4 sm:p-6 lg:p-8">
-        <header className="flex flex-wrap items-end justify-between gap-4">
-            <div><p className="flex items-center gap-2 text-sm font-semibold text-primary"><CalendarDays className="h-4 w-4"/>YOUR TEAM, IN SYNC</p><h1 className="mt-2 text-3xl font-semibold tracking-tight">Staff schedule</h1><p className="mt-1 text-sm text-muted">See who’s working and plan your days with confidence.</p></div>
-            <div className="flex flex-wrap items-center gap-2"><div className="flex items-center gap-2 rounded-xl border border-hairline bg-surface-card p-1 dark:border-white/10 dark:bg-white/[0.04]"><button aria-label="Previous month" onClick={() => changeMonth(subMonths(month, 1))} className="rounded-lg p-2 hover:bg-surface-soft dark:hover:bg-white/10"><ArrowLeft className="h-4 w-4"/></button><span className="min-w-36 text-center text-sm font-semibold">{format(month, 'MMMM yyyy')}</span><button aria-label="Next month" onClick={() => changeMonth(addMonths(month, 1))} className="rounded-lg p-2 hover:bg-surface-soft dark:hover:bg-white/10"><ArrowRight className="h-4 w-4"/></button></div>{canManage && <button onClick={() => setShowShiftForm(value => !value)} className="btn-primary inline-flex items-center gap-2"><Plus className="h-4 w-4"/>Add shift</button>}</div>
-        </header>
+    const time = (value: string) => format(new Date(value), 'h:mm a');
+    const nameOf = (shift: Shift) => shift.user?.fullName ?? shift.user?.email ?? 'Team member';
 
-        {canManage && showShiftForm && <form onSubmit={event => {event.preventDefault(); shiftMutation.mutate();}} className="card grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="sm:col-span-2 lg:col-span-4"><h2 className="text-lg font-semibold">Schedule a shift</h2><p className="mt-1 text-sm text-muted">The assigned staff member gets an in-app notification.</p></div>
-            <label className="text-xs font-medium text-muted">Team member<Select value={newShiftUser} onValueChange={setNewShiftUser}><SelectTrigger className="mt-1"><SelectValue placeholder="Choose a team member"/></SelectTrigger><SelectContent>{members.filter(member => member.role !== 'OWNER').map(member => <SelectItem key={member.user.id} value={member.user.id}>{member.user.fullName ?? member.user.email}</SelectItem>)}</SelectContent></Select></label>
-            <label className="text-xs font-medium text-muted">Starts<input required type="datetime-local" className="input mt-1" value={newShiftStart} onChange={event => setNewShiftStart(event.target.value)}/></label>
-            <label className="text-xs font-medium text-muted">Ends<input required type="datetime-local" className="input mt-1" value={newShiftEnd} onChange={event => setNewShiftEnd(event.target.value)}/></label>
-            <div className="flex items-end"><button disabled={!newShiftUser || shiftMutation.isPending} className="btn-primary w-full">{shiftMutation.isPending ? 'Saving…' : 'Save shift'}</button></div>
+    return <main className="mx-auto max-w-7xl space-y-5 p-4 sm:p-6 lg:p-8">
+        <PageHeader title="Schedule" actions={<>
+            <button onClick={() => {setMonth(startOfMonth(new Date())); setSelectedDay(new Date());}} className="btn-secondary !px-4">Today</button>
+            {canManage && <button onClick={() => setShowShiftForm(value => !value)} aria-expanded={showShiftForm} className="btn-primary"><Plus className="h-4 w-4" aria-hidden/>Add shift</button>}
+        </>}/>
+
+        {canManage && showShiftForm && <form onSubmit={event => {event.preventDefault(); shiftMutation.mutate();}} className="card grid gap-4 !p-4 sm:grid-cols-2 sm:!p-5 lg:grid-cols-[1.2fr_1fr_1fr_auto] lg:items-end">
+            <div><label htmlFor="shift-member" className="field-label">Team member</label><Select value={newShiftUser} onValueChange={setNewShiftUser}><SelectTrigger id="shift-member"><SelectValue placeholder="Choose a person"/></SelectTrigger><SelectContent>{members.filter(member => member.role !== 'OWNER').map(member => <SelectItem key={member.user.id} value={member.user.id}>{member.user.fullName ?? member.user.email}</SelectItem>)}</SelectContent></Select></div>
+            <div><label htmlFor="shift-start" className="field-label">Starts</label><input id="shift-start" required type="datetime-local" className="input" value={newShiftStart} onChange={event => setNewShiftStart(event.target.value)}/></div>
+            <div><label htmlFor="shift-end" className="field-label">Ends</label><input id="shift-end" required type="datetime-local" className="input" value={newShiftEnd} onChange={event => setNewShiftEnd(event.target.value)}/></div>
+            <button disabled={!newShiftUser || shiftMutation.isPending} className="btn-primary self-end">{shiftMutation.isPending ? 'Saving…' : 'Save shift'}</button>
+            <p className="text-sm text-muted sm:col-span-2 lg:col-span-4">They get a notification in the app.</p>
         </form>}
 
-        {nextShift && <section className="relative overflow-hidden rounded-2xl bg-[#20291c] p-5 text-white shadow-sm sm:p-6"><div className="absolute -right-6 -top-10 h-44 w-44 rounded-full bg-[#c5ef7c]/10 blur-2xl"/><div className="relative flex flex-wrap items-center justify-between gap-4"><div><p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[.14em] text-[#c5ef7c]"><Sparkles className="h-4 w-4"/>Your next shift</p><h2 className="mt-2 text-2xl font-semibold">{format(new Date(nextShift.startsAt), 'EEEE, MMMM d')}</h2><p className="mt-1 text-sm text-white/70">{format(new Date(nextShift.startsAt), 'h:mm a')} – {format(new Date(nextShift.endsAt), 'h:mm a')}{nextShift.note ? ` · ${nextShift.note}` : ''}</p></div><div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#c5ef7c] text-lg font-bold text-[#20291c]"><Clock3 className="h-6 w-6"/></div></div></section>}
+        {nextShift && <section className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-xl bg-ink px-5 py-4 text-white dark:border dark:border-white/10">
+            <h2 className="text-sm font-medium text-lime">Your next shift</h2>
+            <p className="text-lg font-semibold">{format(new Date(nextShift.startsAt), 'EEEE, MMMM d')}</p>
+            <p className="text-gray-300">{time(nextShift.startsAt)} – {time(nextShift.endsAt)}{nextShift.note ? `, ${nextShift.note}` : ''}</p>
+        </section>}
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(300px,.75fr)]">
-            <section className="overflow-hidden rounded-2xl border border-hairline bg-surface-card shadow-sm dark:border-white/10 dark:bg-surface-dark-elevated">
-                <div className="flex items-center justify-between border-b border-hairline px-5 py-4 dark:border-white/10"><div><h2 className="font-semibold">Monthly calendar</h2><p className="mt-0.5 text-xs text-muted">Select a day to see the full shift details.</p></div><button onClick={() => {setMonth(startOfMonth(new Date())); setSelectedDay(new Date());}} className="rounded-lg px-3 py-2 text-xs font-semibold text-primary hover:bg-primary/10">Today</button></div>
-                <div className="grid grid-cols-7 border-b border-hairline bg-surface-soft/60 dark:border-white/10 dark:bg-white/[.025]">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day => <div key={day} className="py-3 text-center text-[10px] font-bold uppercase tracking-wider text-muted sm:text-xs">{day}</div>)}</div>
-                <div className="grid grid-cols-7">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_23rem]">
+            <section aria-label="Calendar" className="card overflow-hidden !p-0">
+                <div className="flex items-center justify-between py-2 pl-4 pr-2 sm:pl-5">
+                    <h2 className="text-lg" aria-live="polite">{format(month, 'MMMM yyyy')}</h2>
+                    <div className="flex">
+                        <button aria-label="Previous month" onClick={() => changeMonth(subMonths(month, 1))} className="icon-btn"><ChevronLeft className="h-5 w-5" aria-hidden/></button>
+                        <button aria-label="Next month" onClick={() => changeMonth(addMonths(month, 1))} className="icon-btn"><ChevronRight className="h-5 w-5" aria-hidden/></button>
+                    </div>
+                </div>
+                <div className="grid grid-cols-7 border-y border-hairline dark:border-white/10">{['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(day => <div key={day} className="py-2 text-center text-xs font-medium text-muted sm:pl-3 sm:text-left sm:text-sm">{day}</div>)}</div>
+                <div className="-mb-px -mr-px grid grid-cols-7">
                     {days.map(day => {
                         const dayShifts = byDay.get(dateKey(day)) ?? [];
-                        const mine = dayShifts.filter(shift => shift.userId === userId).length;
+                        const mine = dayShifts.some(shift => shift.userId === userId);
                         const active = isSameDay(day, selectedDay);
-                        return <button key={dateKey(day)} onClick={() => setSelectedDay(day)} aria-pressed={active} className={`min-h-[76px] border-b border-r border-hairline p-1.5 text-left transition-colors sm:min-h-[112px] sm:p-2.5 dark:border-white/[.07] ${!isSameMonth(day, month) ? 'bg-surface-soft/40 text-muted-soft dark:bg-black/10' : 'bg-transparent'} ${active ? 'relative z-[1] ring-2 ring-inset ring-primary' : 'hover:bg-primary/[.045]'}`}>
-                            <span className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold sm:mx-0 sm:h-8 sm:w-8 ${isSameDay(day, new Date()) ? 'bg-[#20291c] text-[#c5ef7c]' : ''}`}>{format(day, 'd')}</span>
-                            <div className="mt-1 space-y-1">{dayShifts.slice(0, 2).map(shift => <div key={shift.id} className={`truncate rounded-md px-1.5 py-1 text-[9px] font-medium sm:text-[11px] ${shift.userId === userId ? 'bg-[#c5ef7c]/35 text-[#34451e] dark:text-[#d9f4ad]' : 'bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-200'}`}><span className="hidden sm:inline">{format(new Date(shift.startsAt), 'h:mm')} </span>{shift.userId === userId ? 'You' : (shift.user?.fullName ?? shift.user?.email?.split('@')[0])}</div>)}{dayShifts.length > 2 && <p className="pl-1 text-[9px] text-muted">+{dayShifts.length - 2} more</p>}</div>
+                        const today = isSameDay(day, new Date());
+                        return <button key={dateKey(day)} onClick={() => setSelectedDay(day)} aria-pressed={active}
+                            aria-label={`${format(day, 'EEEE, MMMM d')}, ${dayShifts.length} ${dayShifts.length === 1 ? 'shift' : 'shifts'}`}
+                            className={`flex min-h-[60px] flex-col items-center gap-1 border-b border-r border-hairline-soft p-1 text-left transition-colors sm:min-h-[104px] sm:items-stretch sm:p-2 dark:border-white/[.07] ${active ? 'bg-surface-card dark:bg-white/[0.08]' : 'hover:bg-surface-soft dark:hover:bg-white/[.03]'}`}>
+                            <span className={`flex h-8 w-8 items-center justify-center rounded-lg text-sm font-medium ${today ? 'bg-ink text-white dark:bg-lime dark:text-ink' : isSameMonth(day, month) ? 'text-ink dark:text-white' : 'font-normal text-muted-soft'}`}>{format(day, 'd')}</span>
+                            {dayShifts.length > 0 && <span className={`rounded px-1.5 text-xs font-medium leading-5 sm:hidden ${mine ? 'bg-lime text-ink' : 'bg-surface-strong text-ink dark:bg-white/15 dark:text-white'}`}>{dayShifts.length}</span>}
+                            <span className="hidden space-y-1 sm:block">
+                                {dayShifts.slice(0, 2).map(shift => <span key={shift.id} className={`block truncate rounded px-1.5 text-xs leading-5 ${shift.userId === userId ? 'bg-lime font-medium text-ink' : 'bg-surface-strong/70 text-ink dark:bg-white/10 dark:text-gray-100'}`}>{shift.userId === userId ? 'You' : nameOf(shift).split(/[\s@]/)[0]}</span>)}
+                                {dayShifts.length > 2 && <span className="block pl-1.5 text-xs text-muted">{dayShifts.length - 2} more</span>}
+                            </span>
                         </button>;
                     })}
                 </div>
-                <div className="flex flex-wrap gap-4 px-5 py-3 text-xs text-muted"><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-[#c5ef7c]"/>Your shift</span><span className="flex items-center gap-2"><i className="h-2.5 w-2.5 rounded-full bg-sky-400"/>Team shift</span></div>
             </section>
 
-            <aside className="rounded-2xl border border-hairline bg-surface-card p-5 shadow-sm dark:border-white/10 dark:bg-surface-dark-elevated sm:p-6">
-                <section className="mb-6 rounded-xl border border-primary/20 bg-primary/[.045] p-4">
-                    <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-primary">Available to claim</p><p className="mt-1 text-xs text-muted">Help a teammate by taking their offered shift.</p></div><span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-bold text-primary">{offers.length}</span></div>
-                    <div className="mt-3 space-y-2">{offers.slice(0, 4).map((offer: any) => <div key={offer.id} className="rounded-lg border border-hairline bg-canvas p-3 dark:border-white/10 dark:bg-white/[.03]"><p className="text-sm font-semibold">{format(new Date(offer.shift.startsAt), 'EEEE, MMM d')}</p><p className="mt-0.5 text-xs text-muted">{offer.requester.fullName ?? offer.requester.email} · {format(new Date(offer.shift.startsAt), 'h:mm a')}–{format(new Date(offer.shift.endsAt), 'h:mm a')}</p><button onClick={() => acceptOfferMutation.mutate(offer.id)} disabled={acceptOfferMutation.isPending} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[#20291c] px-3 py-2 text-xs font-semibold text-[#c5ef7c] disabled:opacity-50"><Handshake className="h-3.5 w-3.5"/>{acceptOfferMutation.isPending ? 'Accepting…' : 'Take this shift'}</button></div>)}{offers.length === 0 && <p className="pt-2 text-xs text-muted">No open shift offers right now.</p>}</div>
+            <aside className="space-y-5">
+                <section className="card !p-4 sm:!p-5">
+                    <h2 className="text-lg">{format(selectedDay, 'EEEE, MMM d')}</h2>
+                    <div className="mt-2 divide-y divide-hairline-soft dark:divide-white/[0.07]">
+                        {isLoading && <p role="status" className="py-4 text-sm text-muted">Loading shifts…</p>}
+                        {isError && <p role="alert" className="py-4 text-sm text-error">Could not load the schedule. Refresh the page to try again.</p>}
+                        {!isLoading && !isError && selectedShifts.length === 0 && <p className="py-4 text-sm text-muted">Nobody is scheduled on this day.</p>}
+                        {selectedShifts.map(shift => {
+                            const isMine = shift.userId === userId;
+                            return <article key={shift.id} className="flex items-start gap-3 py-3">
+                                <span aria-hidden className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${isMine ? 'bg-lime text-ink' : 'bg-surface-card text-ink dark:bg-white/10 dark:text-white'}`}>{initials(nameOf(shift))}</span>
+                                <div className="min-w-0 flex-1">
+                                    <p className="truncate font-medium text-ink dark:text-white">{isMine ? 'You' : nameOf(shift)}</p>
+                                    <p className="text-sm text-muted">{time(shift.startsAt)} – {time(shift.endsAt)}</p>
+                                    {shift.note && <p className="mt-0.5 text-sm text-muted">{shift.note}</p>}
+                                    {isMine && new Date(shift.startsAt) > new Date() && <button onClick={() => swapMutation.mutate(shift.id)} disabled={swapMutation.isPending} className="btn-secondary mt-2 !px-3.5">{swapMutation.isPending ? 'Offering…' : 'Offer to the team'}</button>}
+                                </div>
+                            </article>;
+                        })}
+                    </div>
                 </section>
-                <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-wider text-muted">Daily lineup</p><h2 className="mt-1 text-xl font-semibold">{format(selectedDay, 'EEEE, MMM d')}</h2></div><span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">{selectedShifts.length} {selectedShifts.length === 1 ? 'shift' : 'shifts'}</span></div>
-                <div className="mt-5 space-y-3">
-                    {isLoading && <p className="py-8 text-center text-sm text-muted">Loading your team’s schedule…</p>}
-                    {isError && <p className="rounded-xl bg-error/5 p-4 text-sm text-error">Couldn’t load the schedule. Please refresh and try again.</p>}
-                    {!isLoading && !isError && selectedShifts.length === 0 && <div className="rounded-xl border border-dashed border-hairline px-4 py-9 text-center dark:border-white/10"><CalendarDays className="mx-auto h-8 w-8 text-muted-soft"/><p className="mt-3 text-sm font-medium">A clear day</p><p className="mt-1 text-xs text-muted">No shifts scheduled for this date.</p></div>}
-                    {selectedShifts.map(shift => {
-                        const isMine = shift.userId === userId;
-                        const name = isMine ? 'Your shift' : (shift.user?.fullName ?? shift.user?.email ?? 'Team member');
-                        return <article key={shift.id} className={`rounded-xl border p-4 ${isMine ? 'border-[#c5ef7c]/70 bg-[#c5ef7c]/10 dark:bg-[#c5ef7c]/[.06]' : 'border-hairline dark:border-white/10'}`}>
-                            <div className="flex items-start gap-3"><div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${isMine ? 'bg-[#c5ef7c] text-[#25321a]' : 'bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-100'}`}>{isMine ? 'YOU' : initials(name)}</div><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><p className="truncate text-sm font-semibold">{name}</p>{isMine && <span className="rounded-full bg-[#c5ef7c]/40 px-2 py-0.5 text-[10px] font-bold text-[#34451e] dark:text-[#e4f8c7]">MY SHIFT</span>}</div><p className="mt-1 flex items-center gap-1.5 text-sm text-muted"><Clock3 className="h-3.5 w-3.5"/>{format(new Date(shift.startsAt), 'h:mm a')} – {format(new Date(shift.endsAt), 'h:mm a')}</p>{shift.note && <p className="mt-2 flex items-center gap-1.5 text-xs text-muted"><MapPin className="h-3.5 w-3.5"/>{shift.note}</p>}
-                                {isMine && new Date(shift.startsAt) > new Date() && <button onClick={() => swapMutation.mutate(shift.id)} disabled={swapMutation.isPending} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-hairline px-3 py-2 text-xs font-semibold transition-colors hover:border-primary hover:text-primary disabled:opacity-50 dark:border-white/10"><Handshake className="h-3.5 w-3.5"/>{swapMutation.isPending ? 'Sharing offer…' : 'Offer shift to team'}</button>}
-                            </div></div>
-                        </article>;
-                    })}
-                </div>
+
+                <section className="card !p-4 sm:!p-5">
+                    <h2 className="text-lg">Shifts on offer</h2>
+                    {offers.length === 0 && <p className="mt-1 text-sm text-muted">When someone offers a shift, you can take it here.</p>}
+                    <div className="mt-1 divide-y divide-hairline-soft dark:divide-white/[0.07]">{offers.slice(0, 4).map((offer: any) => <div key={offer.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div className="min-w-0"><p className="font-medium text-ink dark:text-white">{format(new Date(offer.shift.startsAt), 'EEEE, MMM d')}</p><p className="text-sm text-muted">{time(offer.shift.startsAt)} – {time(offer.shift.endsAt)}, from {offer.requester.fullName ?? offer.requester.email}</p></div>
+                        <button onClick={() => acceptOfferMutation.mutate(offer.id)} disabled={acceptOfferMutation.isPending} className="btn-secondary !px-3.5">{acceptOfferMutation.isPending ? 'Taking…' : 'Take shift'}</button>
+                    </div>)}</div>
+                </section>
             </aside>
         </div>
     </main>;

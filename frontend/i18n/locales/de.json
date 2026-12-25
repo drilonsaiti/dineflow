@@ -8,7 +8,9 @@
     "dietaryFilters": "Ernährungsfilter",
     "showOnly": "Nur anzeigen",
     "excludeAllergens": "Ausschließen (Allergene)",
-    "noItemsMatchFilters": "Keine Artikel in dieser Kategorie entsprechen deinen Filtern."
+    "noItemsMatchFilters": "Keine Artikel in dieser Kategorie entsprechen deinen Filtern.",
+    "clearFilters": "Filter zurücksetzen",
+    "categories": "Speisekategorien"
   },
   "itemDetail": {
     "required": "Pflichtauswahl",
@@ -16,12 +18,13 @@
     "upTo": "bis zu {n}",
     "noteLabel": "Notiz für die Küche (optional)",
     "notePlaceholder": "Keine Zwiebeln, extra scharf usw.",
-    "addToCart": "In den Warenkorb · {price}",
+    "addToCart": "In den Warenkorb",
     "chooseAtLeast": "Bitte wähle mindestens {n} {group}.",
     "choose": "Bitte wähle {group}.",
     "close": "Schließen",
     "decreaseQuantity": "Menge verringern",
-    "increaseQuantity": "Menge erhöhen"
+    "increaseQuantity": "Menge erhöhen",
+    "addError": "Das konnte nicht in den Warenkorb gelegt werden. Bitte versuche es erneut."
   },
   "cart": {
     "title": "Bestellung des Tisches",
@@ -31,7 +34,7 @@
     "notePlaceholder": "Notiz, z. B. keine Zwiebeln",
     "customerNameLabel": "Dein Name für die Bestellung (optional)",
     "customerNamePlaceholder": "Damit das Personal dich beim Namen rufen kann",
-    "phoneLabel": "Telefon (optional — du erhältst eine Nachricht, wenn es fertig ist)",
+    "phoneLabel": "Telefon (optional)",
     "orderNoteLabel": "Notiz für die gesamte Bestellung (optional)",
     "subtotal": "Zwischensumme",
     "tax": "Steuer ({rate}%)",
@@ -48,8 +51,11 @@
     "increaseQuantity": "Menge erhöhen",
     "remove": "Entfernen",
     "detailsToggle": "Deinen Namen, deine Telefonnummer oder eine Notiz hinzufügen (optional)",
-    "viewCartOne": "Warenkorb ansehen · {count} Artikel",
-    "viewCartMany": "Warenkorb ansehen · {count} Artikel"
+    "viewCart": "Warenkorb ansehen",
+    "addNote": "Notiz hinzufügen",
+    "loading": "Bestellung wird geladen…",
+    "checkLast": "Letzte Bestellung prüfen",
+    "phoneHint": "Damit das Personal dich zu dieser Bestellung erreichen kann."
   },
   "tracking": {
     "orderLabel": "Bestellung",
@@ -73,8 +79,6 @@
     "tapToAdjust": ". Unten kannst du dies anpassen.",
     "waiterOnWay": "Ein Mitarbeiter ist unterwegs.",
     "billBroughtCash": "Das Personal bringt die Rechnung zur Barzahlung.",
-    "splitEach": "Auf {n} Personen aufgeteilt: jeweils {amount}.",
-    "itemizedLink": "Wer hat was bestellt? (Einzelaufstellung)",
     "howWasEverything": "Wie war alles?",
     "feedbackPlaceholder": "Möchtest du noch etwas hinzufügen? (optional)",
     "submit": "Absenden",
@@ -85,7 +89,8 @@
     "loading": "Bestellung wird geladen…",
     "orderStatus": "Bestellstatus",
     "itemizedBill": "Detaillierte Rechnung",
-    "addTip": "Trinkgeld hinzufügen"
+    "addTip": "Trinkgeld hinzufügen",
+    "starLabel": "{n} von 5 Sternen"
   },
   "tab": {
     "loading": "Wird geladen…",
@@ -109,12 +114,22 @@
     "until": "Verfügbar bis {time}"
   },
   "popular": {
-    "title": "Heute beliebt",
-    "ordersToday": "{n} Bestellungen heute"
+    "title": "Heute beliebt"
   },
   "common": {
     "retry": "Erneut versuchen",
     "loadFailed": "Etwas ist schiefgelaufen. Prüfe deine Verbindung und versuche es erneut.",
-    "notPaired": "Dieses Telefon ist nicht mit dem Besuch an deinem Tisch verbunden. Bitte frage das Personal nach einem Kopplungscode."
+    "notPaired": "Dieses Telefon ist nicht mit dem Besuch an deinem Tisch verbunden. Bitte frage das Personal nach einem Kopplungscode.",
+    "language": "Sprache",
+    "darkMode": "Dunkler Modus",
+    "lightMode": "Heller Modus"
+  },
+  "pairing": {
+    "title": "Gib deinen Tischcode ein",
+    "text": "Frag das Personal nach dem Code. Du brauchst ihn, um mit diesem Handy zu bestellen.",
+    "label": "Tischcode",
+    "join": "Beitreten",
+    "joining": "Wird verbunden…",
+    "wrongCode": "Der Code ist falsch oder abgelaufen. Frag das Personal nach einem neuen."
   }
 }

@@ -39,94 +39,39 @@ export default function TableTabPage({
     }
 
     if (isLoading || !tab) {
-        return (
-            <div className="p-8 text-center text-muted-soft">
-                {t('loading')}
-            </div>
-        );
+        return <div role="status" aria-label={t('loading')} className="space-y-3 p-4">{[0, 1].map(i => <div key={i} className="h-28 rounded-2xl bg-surface-card motion-safe:animate-pulse dark:bg-white/5"/>)}</div>;
     }
 
     if (tab.orderCount === 0) {
-        return (
-            <div className="p-8 text-center text-muted">
-                {t('nothingOrdered')}
-            </div>
-        );
+        return <p className="px-4 py-16 text-center text-lg font-medium text-ink dark:text-white">{t('nothingOrdered')}</p>;
     }
 
     return (
-        <div className="px-4 py-4">
-            <h1 className="text-xl">
-                {t('title')}
-            </h1>
+        <div className="px-4 pt-6">
+            <h1 className="text-2xl">{t('title')}</h1>
+            <p className="mt-1 text-sm text-muted">{t('subtitle')}</p>
+            {tab.note && <p className="mt-3 text-sm text-muted">{tab.note}</p>}
 
-            <p className="text-sm text-muted">
-                {t('subtitle')}
-            </p>
-
-            {tab.note && (
-                <p className="mt-4 text-xs text-muted-soft">
-                    {tab.note}
-                </p>
-            )}
-
-            <div className="mt-4 space-y-4">
+            <div className="mt-5 divide-y divide-hairline border-y border-hairline dark:divide-white/10 dark:border-white/10">
                 {tab.byPerson.map((person: any) => (
-                    <div
-                        key={person.label}
-                        className="rounded-xl border border-hairline bg-canvas p-4 dark:border-gray-800 dark:bg-surface-dark-elevated"
-                    >
-                        <div className="flex items-center justify-between">
-                            <p className="font-medium text-ink dark:text-white">
-                                {person.label}
-                            </p>
-
-                            <p className="font-semibold text-ink dark:text-white">
-                                {formatCents(
-                                    person.totalCents,
-                                    currency,
-                                )}
-                            </p>
+                    <section key={person.label} aria-label={person.label} className="py-4">
+                        <div className="flex items-baseline justify-between gap-4 text-ink dark:text-white">
+                            <h2 className="text-base">{person.label}</h2>
+                            <p className="font-semibold">{formatCents(person.totalCents, currency)}</p>
                         </div>
-
-                        <ul className="mt-2 space-y-1 text-sm text-body dark:text-gray-300">
-                            {person.items.map(
-                                (item: any, i: number) => (
-                                    <li key={i}>
-                                        {item.quantity}× {item.name}
-
-                                        {item.modifiers.length > 0 && (
-                                            <span className="text-muted">
-                                                {' '}
-                                                ({item.modifiers.join(', ')})
-                                            </span>
-                                        )}
-
-                                        {item.note && (
-                                            <span className="block text-xs text-warning">
-                                                {t('note')}: {item.note}
-                                            </span>
-                                        )}
-                                    </li>
-                                ),
-                            )}
+                        <ul className="mt-2 space-y-1.5 text-body dark:text-gray-300">
+                            {person.items.map((item: any, i: number) => <li key={i} className="flex gap-3">
+                                <span className="w-6 shrink-0 text-muted">{item.quantity}×</span>
+                                <span className="min-w-0">{item.name}
+                                    {item.modifiers.length > 0 && <span className="block text-sm text-muted">{item.modifiers.join(', ')}</span>}
+                                    {item.note && <span className="block text-sm text-muted">{t('note')}: {item.note}</span>}
+                                </span>
+                            </li>)}
                         </ul>
-                    </div>
+                    </section>
                 ))}
             </div>
-
-            <div className="mt-4 flex items-center justify-between rounded-xl bg-surface-card p-4 text-lg font-semibold text-ink dark:bg-surface-dark-elevated dark:text-white">
-                <span>
-                    {t('tableTotal')}
-                </span>
-
-                <span>
-                    {formatCents(
-                        tab.grandTotalCents,
-                        currency,
-                    )}
-                </span>
-            </div>
+            <div className="flex items-baseline justify-between py-5 text-xl font-semibold text-ink dark:text-white"><span>{t('tableTotal')}</span><span>{formatCents(tab.grandTotalCents, currency)}</span></div>
         </div>
     );
 }

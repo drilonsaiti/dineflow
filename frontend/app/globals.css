@@ -1,16 +1,21 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
-    @apply bg-canvas text-body font-sans dark:bg-surface-dark dark:text-gray-100;
+    @apply bg-canvas text-body font-sans antialiased dark:bg-surface-dark dark:text-gray-100;
+    text-rendering: optimizeLegibility;
 }
 
 h1, h2, h3 {
     @apply font-display font-semibold text-ink dark:text-white;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
+    text-wrap: balance;
+}
+
+/* Prices, clocks and counts line up in columns. */
+.tnum {
+    font-variant-numeric: tabular-nums;
 }
 
 .dark .text-muted {
@@ -27,17 +32,17 @@ h1, h2, h3 {
 }
 
 .dark :focus-visible {
-    outline-color: theme('colors.primary');
+    outline-color: theme('colors.lime');
 }
 
 @layer components {
     .btn-primary {
-        @apply inline-flex min-h-[44px] items-center justify-center rounded-lg bg-primary px-5 py-2.5
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5
         text-sm font-semibold text-white transition-colors hover:bg-primary-active active:bg-primary-active disabled:opacity-50 dark:bg-[#c5ef7c] dark:text-[#191b19] dark:hover:bg-[#d4f69a];
     }
 
     .btn-secondary {
-        @apply inline-flex min-h-[44px] items-center justify-center rounded-lg border border-hairline bg-canvas px-5 py-2.5
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-hairline bg-canvas px-5 py-2.5
         text-sm font-semibold text-ink transition-colors hover:bg-surface-soft dark:border-white/10 dark:bg-white/[0.03] dark:text-white dark:hover:bg-white/[0.07];
     }
 
@@ -47,22 +52,44 @@ h1, h2, h3 {
     }
 
     .btn-danger {
-        @apply inline-flex min-h-[44px] items-center justify-center rounded-md bg-error px-5 py-2.5
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-error px-5 py-2.5
         text-sm font-semibold text-white transition-colors hover:bg-error/90 active:bg-error/80 disabled:opacity-50;
     }
 
     .btn-ghost {
-        @apply inline-flex min-h-[40px] items-center justify-center rounded-lg px-3 text-sm font-medium text-ink
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-ink
         transition-colors hover:bg-surface-card dark:text-white dark:hover:bg-surface-dark-elevated;
     }
 
     .btn-ghost-danger {
-        @apply inline-flex min-h-[36px] items-center justify-center rounded-md px-3 text-sm font-medium text-error
-        transition-colors hover:bg-error/10;
+        @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium text-error
+        transition-colors hover:bg-error/10 dark:text-[#ff8f85];
     }
 
     .card {
         @apply rounded-xl border border-hairline bg-canvas p-5 shadow-card dark:border-white/[0.09] dark:bg-surface-dark-elevated dark:shadow-none sm:p-6;
+    }
+
+    /* Main action on guest pages, in the venue's own colour (lib/brand.ts). */
+    .btn-brand {
+        @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-opacity
+        hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
+        background-color: var(--brand-color, theme('colors.primary.DEFAULT', #657b3e));
+        color: var(--brand-ink, #fff);
+    }
+
+    /* Square icon-only button, always a full-size tap target. */
+    .icon-btn {
+        @apply inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted transition-colors
+        hover:bg-surface-card hover:text-ink dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-white;
+    }
+
+    .field-label {
+        @apply mb-1.5 block text-sm font-medium text-ink dark:text-white;
+    }
+
+    .field-hint {
+        @apply mt-1.5 text-sm text-muted;
     }
 
     .card-soft {
@@ -74,8 +101,9 @@ h1, h2, h3 {
     }
 
     .input {
-        @apply w-full rounded-lg border border-hairline bg-canvas px-3.5 py-2.5 text-sm text-ink shadow-sm shadow-black/[0.02]
+        /* 16px on phones: iOS zooms the page into any smaller field. */
+        @apply min-h-[44px] w-full rounded-lg border border-hairline bg-canvas px-3.5 py-2.5 text-base text-ink sm:text-sm
         placeholder:text-muted-soft
-        dark:border-gray-700 dark:bg-surface-dark-elevated dark:text-gray-100 dark:placeholder:text-gray-500;
+        dark:border-white/15 dark:bg-surface-dark-elevated dark:text-gray-100 dark:placeholder:text-gray-500;
     }
 }

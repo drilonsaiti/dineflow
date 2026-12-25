@@ -1,3 +1,6 @@
+import "@fontsource-variable/onest/index.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource/ibm-plex-mono/600.css";
 import "./globals.css";
 import "./kds.css";
 import type {ReactNode} from "react";

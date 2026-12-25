@@ -32,6 +32,12 @@ export function ticketTabs(orders: StaffOrder[], active: TicketFilter, now: numb
     });
     return {visible,counts};
 }
+/** Pick up, delivery and online tabs only appear once such a ticket exists; a
+ * restaurant that only serves tables never sees three tabs stuck at zero. */
+export function shownFilters(orders: StaffOrder[], active: TicketFilter): TicketFilter[] {
+    const types = orders.some(order => (order.orderType ?? 'Dine in') !== 'Dine in');
+    return filters.filter(filter => types || filter === 'All' || filter === 'Delayed' || filter === active);
+}
 export function lineInfo(line: TicketLine) {
     const variants = line.modifiers.map(m=>m.optionName ?? m.modifierOption?.name).filter(Boolean);
     const tags = line.menuItem.tags?.filter(t=>t.tag.kind==='dietary').map(t=>t.tag.label.trim().toLowerCase()) ?? [];

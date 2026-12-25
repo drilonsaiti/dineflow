@@ -2,7 +2,7 @@
 
 import {use, useState} from 'react';
 import Link from 'next/link';
-import {Banknote, CheckCircle2, HandMetal, Info, Star} from 'lucide-react';
+import {Banknote, CheckCircle2, Hand, Info, Minus, Plus, ReceiptText, Star} from 'lucide-react';
 import {useTranslations} from 'next-intl';
 import {
     useEstimatedWait,
@@ -15,6 +15,7 @@ import {
 } from '@/hooks/useTableRequestsPublic';
 import {useVenueCurrencyPublic} from '../../layout';
 import {formatCents} from '@/lib/money';
+import {useCart} from '@/components/CartContext';
 import {GuestLoadError} from '@/components/GuestLoadError';
 
 const STATUS_STEPS = [
@@ -37,8 +38,11 @@ export default function OrderTrackingPage({
     const {venueSlug, token, orderId} = use(params);
 
     const t = useTranslations('tracking');
+    const tCart = useTranslations('cart');
+    const tCommon = useTranslations('common');
 
     const currency = useVenueCurrencyPublic();
+    const {count: cartCount} = useCart(); // the cart bar is already the main action then
 
     const {data: order, error, refetch: refetchOrder} = useOrderTracking(orderId, token);
     const {data: estimatedWaitData} = useEstimatedWait(venueSlug);
@@ -51,6 +55,7 @@ export default function OrderTrackingPage({
     const [guestCount, setGuestCount] = useState(2);
     const [tipPercent, setTipPercent] = useState(0);
     const [requestResult, setRequestResult] = useState<any>(null);
+    const [requestFailed, setRequestFailed] = useState(false);
 
     const [rating, setRating] = useState(0);
     const [comment, setComment] = useState('');
@@ -70,14 +75,13 @@ export default function OrderTrackingPage({
         count?: number,
         tip?: number,
     ) {
-        const result = await createRequestMutation.mutateAsync({
-            type,
-            guestCount: count,
-            tipPercent: tip,
-        });
-
-        setRequestResult(result);
-        setShowGuestCount(false);
+        setRequestFailed(false);
+        try {
+            setRequestResult(await createRequestMutation.mutateAsync({type, guestCount: count, tipPercent: tip}));
+            setShowGuestCount(false);
+        } catch {
+            setRequestFailed(true);
+        }
     }
 
     async function submitFeedback() {
@@ -97,11 +101,7 @@ export default function OrderTrackingPage({
     }
 
     if (!order) {
-        return (
-            <div className="p-8 text-center text-muted-soft">
-                {t('loading')}
-            </div>
-        );
+        return <div role="status" aria-label={t('loading')} className="space-y-4 p-4 pt-6"><div className="h-16 w-48 rounded-xl bg-surface-card motion-safe:animate-pulse dark:bg-white/5"/><div className="h-40 rounded-2xl bg-surface-card motion-safe:animate-pulse dark:bg-white/5"/></div>;
     }
 
     const currentIndex = STATUS_STEPS.indexOf(order.status as any);
@@ -110,411 +110,105 @@ export default function OrderTrackingPage({
         (r: any) => r.type === 'REQUEST_BILL_CASH',
     );
 
+    const cancelled = order.status === 'CANCELLED';
+    const waiting = ['RECEIVED', 'VIEWED', 'PREPARING'].includes(order.status);
+    const step = 'flex h-11 w-11 items-center justify-center text-ink disabled:text-muted-soft/50 dark:text-white';
+
     return (
-        <div className="px-4 py-6">
-            {/* Order header */}
-            <div className="text-center">
-                <p className="text-sm text-muted">
-                    {t('orderLabel')}
-                </p>
-
-                <h1 className="text-3xl">
-                    #{order.dailyNumber}
-                </h1>
-
-                {order.customerName && (
-                    <p className="text-sm text-muted">
-                        {t('for', {name: order.customerName})}
-                    </p>
-                )}
-            </div>
-
-            {/* Status */}
-            {order.status === 'CANCELLED' ? (
-                <div className="mt-8 rounded-xl bg-error/5 p-4 text-center text-error">
-                    {t('cancelled')}
-                </div>
-            ) : (
-                <div
-                    className="relative mt-8 flex items-start justify-between"
-                    role="status"
-                    aria-live="polite"
-                    aria-label={`${t('orderStatus')}: ${statusLabels[order.status]}`}
-                >
-                    <div
-                        className="absolute left-0 right-0 top-[18px] -z-10 mx-[18px] h-0.5 bg-surface-strong dark:bg-gray-700"
-                    >
-                        <div
-                            className="h-full transition-[width] duration-500 motion-reduce:transition-none"
-                            style={{
-                                width:
-                                    currentIndex <= 0
-                                        ? '0%'
-                                        : `${(currentIndex / (STATUS_STEPS.length - 1)) * 100}%`,
-                                backgroundColor:
-                                    'var(--brand-color, #EA580C)',
-                            }}
-                        />
+        <div className="space-y-6 px-4 pt-6">
+            <section aria-label={t('orderStatus')}>
+                <p className="text-muted">{t('orderLabel')} #{order.dailyNumber}{order.customerName && ` ${t('for', {name: order.customerName})}`}</p>
+                <div role="status"><h1 className={`mt-1 text-4xl ${cancelled ? '!text-error dark:!text-[#ffaba1]' : ''}`}>{statusLabels[order.status]}</h1></div>
+                {cancelled ? <p className="mt-2 text-body dark:text-gray-300">{t('cancelled')}</p> : <>
+                    <div aria-hidden className="mt-4 flex gap-1.5">
+                        {STATUS_STEPS.map((status, i) => <span key={status} className={`h-2 flex-1 rounded-sm ${i <= currentIndex ? '' : 'bg-surface-strong dark:bg-white/15'}`} style={i <= currentIndex ? {backgroundColor: 'var(--brand-color)'} : undefined}/>)}
                     </div>
+                    {waiting && estimatedWaitData?.avgMinutes != null && <p className="mt-3 text-sm text-muted">{t('typicalWait', {minutes: Math.round(estimatedWaitData.avgMinutes)})}</p>}
+                </>}
+            </section>
 
-                    {STATUS_STEPS.map((step, i) => (
-                        <div
-                            key={step}
-                            className="flex flex-1 flex-col items-center"
-                        >
-                            <div
-                                className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-medium ${
-                                    i <= currentIndex
-                                        ? 'text-white'
-                                        : 'bg-surface-card text-muted-soft dark:bg-surface-dark-elevated'
-                                }`}
-                                style={
-                                    i <= currentIndex
-                                        ? {
-                                            backgroundColor:
-                                                'var(--brand-color, #EA580C)',
-                                        }
-                                        : undefined
-                                }
-                            >
-                                {i < currentIndex ? '✓' : i + 1}
-                            </div>
-
-                            <p
-                                className={`mt-1 text-center text-[11px] ${
-                                    i <= currentIndex
-                                        ? 'text-ink dark:text-white'
-                                        : 'text-muted-soft'
-                                }`}
-                            >
-                                {statusLabels[step]}
-                            </p>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {/* Estimated wait */}
-            {estimatedWaitData?.avgMinutes != null &&
-                ['RECEIVED', 'VIEWED', 'PREPARING'].includes(
-                    order.status,
-                ) && (
-                    <p className="mt-3 text-center text-sm text-muted">
-                        {t('typicalWait', {
-                            minutes: Math.round(
-                                estimatedWaitData.avgMinutes,
-                            ),
-                        })}
-                    </p>
-                )}
-
-            {/* Items */}
-            <div className="mt-8 divide-y divide-hairline-soft rounded-xl border border-hairline bg-canvas dark:divide-gray-800 dark:border-gray-800 dark:bg-surface-dark-elevated">
-                {order.items.map((item: any) => (
-                    <div
-                        key={item.id}
-                        className="flex items-center justify-between p-3"
-                    >
-                        <div>
-                            <p className="text-sm font-medium text-ink dark:text-white">
-                                {item.quantity}× {item.menuItem.name}
-                            </p>
-
-                            {item.note && (
-                                <p className="text-xs text-muted">
-                                    {item.note}
-                                </p>
-                            )}
-                        </div>
-
-                        <p className="text-sm text-muted">
-                            {formatCents(
-                                item.lineTotalCents,
-                                currency,
-                            )}
-                        </p>
-                    </div>
-                ))}
-
-                <div className="flex items-center justify-between p-3 font-semibold text-ink dark:text-white">
-                    <span>{t('total')}</span>
-
-                    <span>
-                        {formatCents(
-                            order.totalCents,
-                            currency,
-                        )}
-                    </span>
-                </div>
-            </div>
-
-            {/* Existing bill request */}
-            {activeBillRequest && (
-                <div className="mt-4 flex items-start gap-2 rounded-lg bg-surface-card p-3 text-sm text-ink dark:bg-surface-dark-elevated dark:text-white">
-                    <Info
-                        className="mt-0.5 h-4 w-4 shrink-0 text-muted"
-                        aria-hidden
-                    />
-
-                    <span>
-                        {t('alreadyRequestedBill')}
-
-                        {activeBillRequest.guestCount && (
-                            <>
-                                {' '}
-                                {t('splittingWays', {
-                                    n: activeBillRequest.guestCount,
-                                })}
-                            </>
-                        )}
-
-                        {' '}
-                        {t('tapToAdjust')}
-                    </span>
-                </div>
-            )}
-
-            {/* Actions */}
-            <div className="mt-6 grid grid-cols-2 gap-3">
-                <button
-                    onClick={() =>
-                        sendTableRequest('CALL_WAITER')
-                    }
-                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-hairline bg-canvas text-sm font-medium text-ink transition-colors hover:bg-surface-card dark:border-gray-800 dark:bg-surface-dark-elevated dark:text-white dark:hover:bg-gray-800"
-                >
-                    <HandMetal
-                        className="h-4 w-4 shrink-0 text-muted"
-                        aria-hidden
-                    />
-
-                    {t('callWaiter')}
-                </button>
-
-                <button
-                    onClick={() => setShowGuestCount(true)}
-                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-hairline bg-canvas text-sm font-medium text-ink transition-colors hover:bg-surface-card dark:border-gray-800 dark:bg-surface-dark-elevated dark:text-white dark:hover:bg-gray-800"
-                >
-                    <Banknote
-                        className="h-4 w-4 shrink-0 text-muted"
-                        aria-hidden
-                    />
-
-                    {t('payCash')}
-                </button>
-
-                <Link
-                    href={`/r/${venueSlug}/t/${token}/tab`}
-                    className="col-span-2 mt-2 block text-center text-xs text-muted underline"
-                >
-                    {t('itemizedBill')}
-                </Link>
-            </div>
-
-            {/* Cash payment options */}
-            {showGuestCount && (
-                <div className="mt-3 rounded-lg border border-hairline bg-canvas p-3 dark:border-gray-800 dark:bg-surface-dark-elevated">
-                    <label className="text-sm font-medium text-ink dark:text-white">
-                        {t('splitBillPrompt')}
-                    </label>
-
-                    <div className="mt-2 flex items-center gap-3">
-                        <input
-                            type="number"
-                            min={1}
-                            className="input w-20 py-1.5 text-sm"
-                            value={guestCount}
-                            onChange={(e) =>
-                                setGuestCount(
-                                    Number(e.target.value),
-                                )
-                            }
-                        />
-                    </div>
-
-                    <p className="mt-3 text-sm font-medium text-ink dark:text-white">
-                        {t('addTip')}
-                    </p>
-
-                    <div className="mt-2 flex gap-2">
-                        {[0, 10, 15, 20].map((p) => {
-                            const active = tipPercent === p;
-
-                            return (
-                                <button
-                                    key={p}
-                                    onClick={() =>
-                                        setTipPercent(p)
-                                    }
-                                    className={`rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
-                                        active
-                                            ? 'text-white'
-                                            : 'bg-surface-card text-ink dark:bg-surface-dark-elevated dark:text-white'
-                                    }`}
-                                    style={
-                                        active
-                                            ? {
-                                                backgroundColor:
-                                                    'var(--brand-color, #EA580C)',
-                                            }
-                                            : undefined
-                                    }
-                                >
-                                    {p === 0
-                                        ? t('noTip')
-                                        : `${p}%`}
-                                </button>
-                            );
-                        })}
-                    </div>
-
-                    <div className="mt-3 flex items-center gap-3">
-                        <button
-                            onClick={() =>
-                                sendTableRequest(
-                                    'REQUEST_BILL_CASH',
-                                    guestCount,
-                                    tipPercent,
-                                )
-                            }
-                            className="rounded-md px-4 py-2 text-sm font-medium text-white"
-                            style={{
-                                backgroundColor:
-                                    'var(--brand-color, #EA580C)',
-                            }}
-                        >
-                            {t('requestBill')}
-                        </button>
-
-                        <button
-                            onClick={() =>
-                                sendTableRequest(
-                                    'REQUEST_BILL_CASH',
-                                )
-                            }
-                            className="text-sm text-muted underline"
-                        >
-                            {t('justBringBill')}
-                        </button>
-                    </div>
-                </div>
-            )}
-
-            {/* Request result */}
-            {requestResult && (
-                <div
-                    role="status"
-                    aria-live="polite"
-                    className="mt-2 rounded-lg bg-success/10 p-3 text-center text-sm text-success"
-                >
-                    {requestResult.type === 'CALL_WAITER' && (
-                        <>
-                            {t('waiterOnWay')}
-                        </>
-                    )}
-
-                    {requestResult.type === 'REQUEST_BILL_CASH' && (
-                        <>
-                            {t('billBroughtCash')}
-
-                            {requestResult.shareCents?.length > 0 && (
-                                <span className="block">{requestResult.shareCents.map((cents: number) => formatCents(cents, currency)).join(' + ')}</span>
-                            )}
-                        </>
-                    )}
-                </div>
-            )}
-
-            {/* Feedback */}
             {order.status === 'SERVED' && !feedbackSent && (
-                <div className="mt-6 rounded-xl border border-hairline bg-canvas p-4 text-center dark:border-gray-800 dark:bg-surface-dark-elevated">
-                    <p className="font-medium text-ink dark:text-white">
-                        {t('howWasEverything')}
-                    </p>
-
-                    <div className="mt-2 flex justify-center gap-1">
+                <section className="rounded-2xl p-5 text-center" style={{backgroundColor: 'color-mix(in srgb, var(--brand-color) 10%, transparent)'}}>
+                    <h2 className="text-lg">{t('howWasEverything')}</h2>
+                    <div className="mt-2 flex justify-center">
                         {[1, 2, 3, 4, 5].map((n) => (
-                            <button
-                                key={n}
-                                onClick={() => setRating(n)}
-                                aria-label={t('starLabel', {
-                                    n,
-                                })}
-                                className="flex h-11 w-11 items-center justify-center"
-                            >
-                                <Star
-                                    className={`h-6 w-6 transition-colors ${
-                                        n > rating
-                                            ? 'text-muted-soft'
-                                            : ''
-                                    }`}
-                                    style={
-                                        n <= rating
-                                            ? {
-                                                color:
-                                                    'var(--brand-color, #EA580C)',
-                                                fill:
-                                                    'var(--brand-color, #EA580C)',
-                                            }
-                                            : undefined
-                                    }
-                                />
+                            <button key={n} onClick={() => setRating(n)} aria-label={t('starLabel', {n})} aria-pressed={n === rating} className="flex h-12 w-12 items-center justify-center">
+                                <Star className={`h-8 w-8 ${n <= rating ? 'fill-current text-warning' : 'text-muted-soft'}`} aria-hidden/>
                             </button>
                         ))}
                     </div>
+                    {rating > 0 && <div className="mt-3 space-y-3">
+                        <textarea className="input" rows={2} aria-label={t('feedbackPlaceholder')} placeholder={t('feedbackPlaceholder')} value={comment} onChange={(e) => setComment(e.target.value)}/>
+                        <button onClick={submitFeedback} disabled={feedbackMutation.isPending} className="btn-brand w-full">{feedbackMutation.isPending ? t('submitting') : t('submit')}</button>
+                    </div>}
+                </section>
+            )}
+            {feedbackSent && <p role="status" className="flex items-center gap-2 text-ink dark:text-white"><CheckCircle2 className="h-5 w-5 text-success" aria-hidden/>{t('thanksForFeedback')}</p>}
 
-                    {rating > 0 && (
-                        <div className="mt-2">
-                            <textarea
-                                className="input"
-                                rows={2}
-                                placeholder={t(
-                                    'feedbackPlaceholder',
-                                )}
-                                value={comment}
-                                onChange={(e) =>
-                                    setComment(e.target.value)
-                                }
-                            />
+            <section className="border-y border-hairline dark:border-white/10">
+                <ul className="divide-y divide-hairline-soft dark:divide-white/[0.07]">
+                    {order.items.map((item: any) => (
+                        <li key={item.id} className="flex items-start gap-3 py-3">
+                            <span className="w-6 shrink-0 text-muted">{item.quantity}×</span>
+                            <span className="min-w-0 flex-1 text-ink dark:text-white">{item.menuItem.name}{item.note && <span className="block text-sm text-muted">{item.note}</span>}</span>
+                            <span className="shrink-0 text-ink dark:text-white">{formatCents(item.lineTotalCents, currency)}</span>
+                        </li>
+                    ))}
+                </ul>
+                <div className="flex items-baseline justify-between border-t border-hairline py-3.5 text-lg font-semibold text-ink dark:border-white/10 dark:text-white"><span>{t('total')}</span><span>{formatCents(order.totalCents, currency)}</span></div>
+            </section>
 
-                            <button
-                                onClick={submitFeedback}
-                                disabled={
-                                    feedbackMutation.isPending
-                                }
-                                className="mt-2 rounded-full px-6 py-2 text-sm font-medium text-white transition-colors disabled:opacity-50"
-                                style={{
-                                    backgroundColor:
-                                        'var(--brand-color, #EA580C)',
-                                }}
-                            >
-                                {feedbackMutation.isPending
-                                    ? t('submitting')
-                                    : t('submit')}
-                            </button>
-                        </div>
-                    )}
+            <div className="space-y-3">
+                <Link href={`/r/${venueSlug}/t/${token}`} className={cartCount > 0 ? 'btn-secondary w-full !rounded-xl' : 'btn-brand w-full'}>{t('addMoreItems')}</Link>
+                <div className="grid grid-cols-2 gap-3">
+                    <button onClick={() => sendTableRequest('CALL_WAITER')} disabled={createRequestMutation.isPending} className="btn-secondary !min-h-[52px] !rounded-xl !px-3 leading-5"><Hand className="h-5 w-5 shrink-0" aria-hidden/>{t('callWaiter')}</button>
+                    <button onClick={() => setShowGuestCount(!showGuestCount)} aria-expanded={showGuestCount} className="btn-secondary !min-h-[52px] !rounded-xl !px-3 leading-5"><Banknote className="h-5 w-5 shrink-0" aria-hidden/>{t('payCash')}</button>
                 </div>
-            )}
 
-            {/* Feedback success */}
-            {feedbackSent && (
-                <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-sm text-muted">
-                    <CheckCircle2
-                        className="h-4 w-4 text-success"
-                        aria-hidden
-                    />
+                {requestFailed && <p role="alert" className="text-sm font-medium text-error dark:text-[#ffaba1]">{tCommon('loadFailed')}</p>}
+                {requestResult && !requestFailed && (
+                    <div role="status" className="rounded-xl bg-success/10 p-4 text-sm font-medium text-success dark:bg-success/25 dark:text-[#a8e0bd]">
+                        {requestResult.type === 'CALL_WAITER' && t('waiterOnWay')}
+                        {requestResult.type === 'REQUEST_BILL_CASH' && <>{t('billBroughtCash')}{requestResult.shareCents?.length > 0 && <span className="block">{requestResult.shareCents.map((cents: number) => formatCents(cents, currency)).join(' + ')}</span>}</>}
+                    </div>
+                )}
 
-                    {t('thanksForFeedback')}
-                </p>
-            )}
+                {activeBillRequest && !requestResult && (
+                    <p className="flex items-start gap-2.5 rounded-xl bg-surface-card p-4 text-sm text-ink dark:bg-white/[0.07] dark:text-white">
+                        <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden/>
+                        <span>{t('alreadyRequestedBill')}{activeBillRequest.guestCount && ` ${t('splittingWays', {n: activeBillRequest.guestCount})}`}{t('tapToAdjust')}</span>
+                    </p>
+                )}
 
-            {/* Add more */}
-            <Link
-                href={`/r/${venueSlug}/t/${token}`}
-                className="btn-secondary mt-6 w-full rounded-full"
-            >
-                {t('addMoreItems')}
-            </Link>
+                {showGuestCount && (
+                    <div className="space-y-5 rounded-2xl border border-hairline p-4 dark:border-white/15">
+                        <div className="flex items-center justify-between gap-4">
+                            <p className="font-medium text-ink dark:text-white">{t('splitBillPrompt')}</p>
+                            <div className="flex shrink-0 items-center rounded-xl border border-hairline dark:border-white/15">
+                                <button onClick={() => setGuestCount(Math.max(1, guestCount - 1))} disabled={guestCount <= 1} className={step} aria-label={tCart('decreaseQuantity')}><Minus className="h-4 w-4" aria-hidden/></button>
+                                <span aria-live="polite" className="min-w-6 text-center font-semibold text-ink dark:text-white">{guestCount}</span>
+                                <button onClick={() => setGuestCount(Math.min(200, guestCount + 1))} disabled={guestCount >= 200} className={step} aria-label={tCart('increaseQuantity')}><Plus className="h-4 w-4" aria-hidden/></button>
+                            </div>
+                        </div>
+                        <fieldset>
+                            <legend className="font-medium text-ink dark:text-white">{t('addTip')}</legend>
+                            <div className="mt-2 grid grid-cols-4 gap-2">
+                                {[0, 10, 15, 20].map((p) => {
+                                    const active = tipPercent === p;
+                                    return <button key={p} aria-pressed={active} onClick={() => setTipPercent(p)} className={`min-h-11 rounded-lg border px-1 text-sm font-medium leading-4 ${active ? '' : 'border-hairline text-ink dark:border-white/15 dark:text-white'}`}
+                                        style={active ? {backgroundColor: 'var(--brand-color)', borderColor: 'var(--brand-color)', color: 'var(--brand-ink)'} : undefined}>{p === 0 ? t('noTip') : `${p}%`}</button>;
+                                })}
+                            </div>
+                        </fieldset>
+                        <div className="space-y-1">
+                            <button onClick={() => sendTableRequest('REQUEST_BILL_CASH', guestCount, tipPercent)} disabled={createRequestMutation.isPending} className="btn-brand w-full">{t('requestBill')}</button>
+                            <button onClick={() => sendTableRequest('REQUEST_BILL_CASH')} disabled={createRequestMutation.isPending} className="btn-ghost w-full">{t('justBringBill')}</button>
+                        </div>
+                    </div>
+                )}
+
+                <Link href={`/r/${venueSlug}/t/${token}/tab`} className="btn-ghost w-full"><ReceiptText className="h-4 w-4" aria-hidden/>{t('itemizedBill')}</Link>
+            </div>
         </div>
     );
 }
