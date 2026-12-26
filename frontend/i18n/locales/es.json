@@ -10,7 +10,10 @@
     "excludeAllergens": "Excluir (alérgenos)",
     "noItemsMatchFilters": "Ningún artículo de esta categoría coincide con tus filtros.",
     "clearFilters": "Quitar filtros",
-    "categories": "Categorías del menú"
+    "categories": "Categorías del menú",
+    "search": "Buscar en la carta",
+    "closeSearch": "Cerrar la búsqueda",
+    "noSearchResults": "No hay nada en la carta que coincida con «{term}»."
   },
   "recommendation": {
     "badge": "Recomendación del chef",
@@ -78,11 +81,9 @@
     "typicalWait": "Tiempo de espera habitual: ~{minutes} min",
     "total": "Total",
     "callWaiter": "Llamar al camarero",
-    "payCash": "Pagar en efectivo",
     "splitBillPrompt": "¿Quieres dividir la cuenta? ¿Cuántos comensales?",
     "noTip": "Sin propina",
     "requestBill": "Pedir la cuenta",
-    "justBringBill": "Solo trae la cuenta",
     "alreadyRequestedBill": "Alguien de esta mesa ya ha pedido la cuenta",
     "splittingWays": "— dividida entre {n}",
     "tapToAdjust": ". Pulsa abajo para ajustar.",
@@ -99,7 +100,15 @@
     "orderStatus": "Estado del pedido",
     "itemizedBill": "Cuenta detallada",
     "addTip": "Añadir propina",
-    "starLabel": "{n} de 5 estrellas"
+    "starLabel": "{n} de 5 estrellas",
+    "pay": "Pagar",
+    "payHow": "¿Cómo quieres pagar?",
+    "cash": "Efectivo",
+    "card": "Tarjeta",
+    "billBroughtCard": "El personal vendrá a tu mesa con el datáfono.",
+    "orderAgain": "Pedir lo mismo otra vez",
+    "skipped": "Ya no está disponible: {names}",
+    "leaveReview": "Dejar una reseña pública"
   },
   "tab": {
     "loading": "Cargando…",
@@ -107,7 +116,9 @@
     "subtitle": "Todo lo pedido hasta ahora, según quién lo añadió.",
     "nothingOrdered": "Todavía no se ha pedido nada.",
     "note": "Nota",
-    "tableTotal": "Total de la mesa"
+    "tableTotal": "Total de la mesa",
+    "shared": "Compartido",
+    "orders": "Pedidos"
   },
   "offline": {
     "banner": "Estás sin conexión — mostrando el último menú cargado. Los pedidos están pausados hasta que vuelvas a estar conectado."
@@ -131,5 +142,21 @@
     "join": "Unirse",
     "joining": "Conectando…",
     "wrongCode": "El código es incorrecto o ha caducado. Pide uno nuevo al personal."
+  },
+  "paused": {
+    "until": "Ahora mismo no aceptamos pedidos por móvil. Podrás volver a pedir a partir de las {time}.",
+    "today": "Los pedidos por móvil han terminado por hoy. El personal tomará tu pedido con gusto."
+  },
+  "wifi": {
+    "title": "Wi-Fi",
+    "network": "Red",
+    "password": "Contraseña",
+    "copy": "Copiar la contraseña",
+    "copied": "Copiada"
+  },
+  "ended": {
+    "title": "Gracias por tu visita",
+    "text": "Tu mesa está cerrada.",
+    "stay": "¿Te quedas un rato más? Pide un nuevo código de mesa para volver a pedir."
   }
 }

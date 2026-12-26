@@ -10,7 +10,10 @@
     "excludeAllergens": "Exclure (allergènes)",
     "noItemsMatchFilters": "Aucun article de cette catégorie ne correspond à vos filtres.",
     "clearFilters": "Effacer les filtres",
-    "categories": "Catégories du menu"
+    "categories": "Catégories du menu",
+    "search": "Rechercher dans la carte",
+    "closeSearch": "Fermer la recherche",
+    "noSearchResults": "Rien sur la carte ne correspond à « {term} »."
   },
   "itemDetail": {
     "required": "Obligatoire",
@@ -69,11 +72,9 @@
     "typicalWait": "Temps d'attente habituel : ~{minutes} min",
     "total": "Total",
     "callWaiter": "Appeler le serveur",
-    "payCash": "Payer en espèces",
     "splitBillPrompt": "Partager l'addition ? Combien de personnes ?",
     "noTip": "Pas de pourboire",
     "requestBill": "Demander l'addition",
-    "justBringBill": "Apportez simplement l'addition",
     "alreadyRequestedBill": "Quelqu'un à cette table a déjà demandé l'addition",
     "splittingWays": "— divisée entre {n} personnes",
     "tapToAdjust": ". Appuyez ci-dessous pour modifier.",
@@ -90,7 +91,15 @@
     "orderStatus": "Statut de la commande",
     "itemizedBill": "Addition détaillée",
     "addTip": "Ajouter un pourboire",
-    "starLabel": "{n} étoiles sur 5"
+    "starLabel": "{n} étoiles sur 5",
+    "pay": "Payer",
+    "payHow": "Comment souhaitez-vous payer ?",
+    "cash": "Espèces",
+    "card": "Carte",
+    "billBroughtCard": "Le personnel viendra à votre table avec le terminal de paiement.",
+    "orderAgain": "Commander la même chose",
+    "skipped": "Plus disponible : {names}",
+    "leaveReview": "Laisser un avis public"
   },
   "tab": {
     "loading": "Chargement…",
@@ -98,7 +107,9 @@
     "subtitle": "Tout ce qui a été commandé jusqu'à présent, par personne.",
     "nothingOrdered": "Rien n'a encore été commandé.",
     "note": "Note",
-    "tableTotal": "Total de la table"
+    "tableTotal": "Total de la table",
+    "shared": "Partagé",
+    "orders": "Commandes"
   },
   "offline": {
     "banner": "Vous êtes hors ligne — affichage du dernier menu chargé. Les commandes sont suspendues jusqu'à votre reconnexion."
@@ -131,5 +142,21 @@
     "join": "Rejoindre",
     "joining": "Connexion…",
     "wrongCode": "Ce code est incorrect ou a expiré. Demandez-en un nouveau au serveur."
+  },
+  "paused": {
+    "until": "Les commandes par téléphone sont suspendues pour le moment. Vous pourrez commander à nouveau à partir de {time}.",
+    "today": "Les commandes par téléphone sont terminées pour aujourd'hui. Votre serveur prendra volontiers votre commande."
+  },
+  "wifi": {
+    "title": "Wi-Fi",
+    "network": "Réseau",
+    "password": "Mot de passe",
+    "copy": "Copier le mot de passe",
+    "copied": "Copié"
+  },
+  "ended": {
+    "title": "Merci de votre visite",
+    "text": "Votre visite est terminée.",
+    "stay": "Vous restez encore ? Demandez un nouveau code de table pour commander à nouveau."
   }
 }

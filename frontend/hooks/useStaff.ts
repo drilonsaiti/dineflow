@@ -25,6 +25,14 @@ export function useInviteStaff(venueId: string) {
     });
 }
 
+export function useChangeRole(venueId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({userId, role}: { userId: string; role: string }) => api.patch(`/venues/${venueId}/staff/${userId}/role`, {role}),
+        onSettled: () => queryClient.invalidateQueries({queryKey: queryKeys.staff(venueId)}),
+    });
+}
+
 export function useRemoveStaff(venueId: string) {
     const queryClient = useQueryClient();
     return useMutation({

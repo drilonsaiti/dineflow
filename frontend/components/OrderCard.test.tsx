@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {render,screen,fireEvent,cleanup} from '@testing-library/react';
 import {afterEach,expect,test,vi} from 'vitest';
+import {StaffTexts} from '@/i18n/StaffTexts';
 import {OrderCard,TicketClock} from './OrderCard';
 import type {StaffOrder} from '@/lib/tickets';
 
@@ -16,7 +17,7 @@ test('dispatch waits for the confirmed last item and the table claim', () => {
     const props = {venueId:'v',timezone:'UTC',now:Date.parse(order.createdAt),threshold:10,
         actions:{role:'KITCHEN',claimed:[],pending:[],error:'',act},order};
     const wrap=(card:React.ReactNode)=><TicketClock.Provider value={props}>{card}</TicketClock.Provider>;
-    const view = render(wrap(<OrderCard {...props}/>));
+    const view = render(wrap(<OrderCard {...props}/>),{wrapper:StaffTexts});
     const toggle=screen.getByRole('switch',{name:'Mark Masala Dosa done'});
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(toggle);

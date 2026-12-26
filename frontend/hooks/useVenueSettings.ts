@@ -5,10 +5,12 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {api} from '@/lib/api';
 import {queryKeys} from '@/lib/query-keys';
 
-export function useVenueSettings(venueId: string) {
+/** `untilPaid` asks again every few seconds until the venue has left the free plan. */
+export function useVenueSettings(venueId: string, untilPaid = false) {
     return useQuery({
         queryKey: queryKeys.venue(venueId),
         queryFn: () => api.get<any>(`/venues/${venueId}`), // full record — this page is owner/manager-only, matches the restricted backend route
+        refetchInterval: (query) => untilPaid && query.state.data?.plan === 'FREE' ? 3000 : false,
     });
 }
 

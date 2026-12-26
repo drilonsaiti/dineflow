@@ -1,8 +1,11 @@
 export const filters = ['All', 'Dine in', 'Pick up', 'Delivery', 'Online', 'Delayed'] as const;
 export type TicketFilter = typeof filters[number];
+/** Their names in i18n/admin, under "orders". */
+export const FILTER_KEYS: Record<TicketFilter, string> = {All: 'all', 'Dine in': 'dineIn', 'Pick up': 'pickUp', Delivery: 'delivery', Online: 'online', Delayed: 'delayed'};
 export type TicketType = Exclude<TicketFilter, 'All' | 'Delayed'>;
 export interface TicketLine {
     id: string; quantity: number; itemName?: string | null; stationName?: string | null; completedAt?: string | null;
+    voidedAt?: string | null; voidReason?: string | null;
     courseNumber: number; note: string | null;
     menuItem: {name: string; tags?: {tag: {label: string; kind: string}}[]};
     modifiers: {optionName?: string | null; modifierOption?: {name: string} | null}[];
@@ -11,7 +14,7 @@ export interface StaffOrder {
     id: string; dailyNumber: number; version: number; tableId: string; table: {label: string};
     status: 'RECEIVED' | 'VIEWED' | 'PREPARING' | 'READY' | 'SERVED' | 'CANCELLED';
     createdAt: string; businessDate?: string | null; totalCents: number; currency: string | null;
-    note: string | null; customerName: string | null; items: TicketLine[]; firedCourseNumbers: number[];
+    note: string | null; customerName: string | null; customerPhone?: string | null; sessionId?: string | null; items: TicketLine[]; firedCourseNumbers: number[];
     locationFlagged?: boolean; statusEvents?: {changedAt: string}[];
     placedBy?: {fullName: string | null; email?: string} | null; orderType?: TicketType;
 }
@@ -38,6 +41,7 @@ export function shownFilters(orders: StaffOrder[], active: TicketFilter): Ticket
     const types = orders.some(order => (order.orderType ?? 'Dine in') !== 'Dine in');
     return filters.filter(filter => types || filter === 'All' || filter === 'Delayed' || filter === active);
 }
+export const DIET_KEYS: Record<string, string> = {Vegetarian: 'vegetarian', 'Non-vegetarian': 'nonVegetarian', 'Dietary status unknown': 'dietUnknown'};
 export function lineInfo(line: TicketLine) {
     const variants = line.modifiers.map(m=>m.optionName ?? m.modifierOption?.name).filter(Boolean);
     const tags = line.menuItem.tags?.filter(t=>t.tag.kind==='dietary').map(t=>t.tag.label.trim().toLowerCase()) ?? [];

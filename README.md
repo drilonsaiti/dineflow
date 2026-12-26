@@ -10,6 +10,8 @@ In `backend`, run `npm ci`, `npm run prisma:generate`, `npm run prisma:deploy` a
 
 ## Deploying an existing venue
 
+Deploy in this order: database (`npm run prisma:deploy` in `backend`), API, frontend.
+
 Settle open cash bills and stop taking orders before the visit migration. Run the migration wrapper once against the intended database. Previous orders remain available in staff history. Historical visit membership and dietary classifications cannot be reconstructed from timestamps.
 
 When rotating PIN derivation, configure `STAFF_PIN_PREVIOUS_SECRET` with the old derivation secret for the migration window. Successful derived-PIN logins upgrade automatically. Identify raw-PIN accounts from onboarding records. For each confirmed account run `node --env-file=.env scripts/retire-legacy-pin.cjs <user-id> <work-email>` from the backend during the agreed cutover. The employee then uses **Set or recover PIN by email**. The command changes that account’s global Supabase password. New PINs are 6 digits. Owner accounts cannot use PIN sign-in; owners sign in with the email link.

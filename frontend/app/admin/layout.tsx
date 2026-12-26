@@ -4,6 +4,7 @@ import {ReactNode, useEffect, useState} from 'react';
 import {usePathname, useRouter} from 'next/navigation';
 import {supabase} from '@/lib/supabase';
 import {AdminNav} from '@/components/AdminNav';
+import {StaffLocaleProvider} from '@/components/StaffLocaleProvider';
 
 export default function AdminLayout({children}: { children: ReactNode }) {
     const pathname = usePathname();
@@ -35,16 +36,11 @@ export default function AdminLayout({children}: { children: ReactNode }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [pathname]);
 
-    if (isLoginPage) return <>{children}</>;
-    if (!checked) {
-        return <div
-            className="flex min-h-screen items-center justify-center text-muted-soft dark:bg-surface-dark">Loading…</div>;
-    }
-
-    return (
-        <div className="admin-workspace min-h-screen bg-surface-soft pb-20 text-body dark:bg-surface-dark dark:text-gray-100 lg:pb-0 lg:pl-60 print:bg-white print:p-0">
+    // The texts load while the session is checked.
+    return <StaffLocaleProvider>
+        {isLoginPage ? children : checked && <div className="admin-workspace min-h-screen bg-surface-soft pb-20 text-body dark:bg-surface-dark dark:text-gray-100 lg:pb-0 lg:pl-60 print:bg-white print:p-0">
             <AdminNav/>
             {children}
-        </div>
-    );
+        </div>}
+    </StaffLocaleProvider>;
 }

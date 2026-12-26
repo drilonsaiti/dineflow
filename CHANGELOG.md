@@ -2,6 +2,66 @@
 
 ## Unreleased
 
+### Staff pages in six languages, billing, analytics and sign-in (December 2026)
+
+No database change.
+
+Languages
+- Everything staff see is available in English, Albanian, Macedonian, German, French and Spanish: pages, messages from the server, notifications, dates and the printed bill, ticket and Z-report. The guest pages keep their own language menu.
+- The language follows the browser and can be changed on the sign-in page, in the sidebar or under "More" on a phone. It is kept per device, so the kitchen tablet can differ from the owner's phone.
+- The texts are in `frontend/i18n/admin`. Tests fail if a language misses a text, or if the server gets a new message without a translation (`lib/server-text.test.ts`). Slack messages stay in English.
+
+Sign-in
+- Requests with made-up tokens could use up the lookups for signing keys after a restart, and then nobody could sign in. All keys are now loaded together, and an unknown key causes at most one lookup in 30 seconds.
+- If Supabase cannot be reached, the API says that sign-in is not available right now (503) instead of calling a valid sign-in invalid.
+
+Billing
+- A venue can no longer end up with two subscriptions: it has one Stripe customer and one open payment page, and a venue that already pays goes to the Stripe portal to change its plan. If two are found anyway, the owner gets a notification. Nothing is cancelled or refunded automatically.
+- Settings shows the current plan, its limits and unpaid invoices, waits for the payment to be confirmed, and tells managers that only the owner can change the plan.
+- Orders are no longer held up while Stripe or Supabase answer.
+
+Analytics
+- Average times, best sellers, staff and feedback are counted in the database. With 876,000 orders the page takes 0.9 instead of 5.5 seconds for a year.
+- The CSV export has no 20,000 row limit any more and opens with correct letters in Excel. The chosen dates are whole days on the venue's clock, the last one included. A failed export says so.
+
+Fixed
+- Settings that are being edited are no longer reset when the page refreshes its data in the background.
+- Without a connection, staff read "No connection" instead of "Failed to fetch".
+
+### Closing tables, payments and automation (December 2026)
+
+Needs the migration `20261225000100_service_features`, before the new API starts. It only adds columns and one table.
+
+Guests
+- Pay by cash or card, call a waiter from the menu, order the same again, search the menu, see the venue's Wi-Fi after joining a table.
+- The phone follows when staff move the party to another table, buzzes when the order is ready, and shows a goodbye page with a rating after the table is closed.
+- Everyone who rates can also leave a public review, if the venue sets a review page.
+
+Staff
+- Bill per table: take the payment (cash, card, split, other), tip, change to give back, print, close. Before, a table could not be closed and the next guests saw the previous bill.
+- Move guests to another table with their orders, cart and waiter. Tables that finished eating show "Ready to pay" instead of "Free".
+- Managers can take a dish off a bill with a reason. The total, the tax and the stock follow, and the Z-report lists it.
+- Pause guest orders for 15, 30 or 60 minutes or until the morning. Kitchen, bar and floor can mark dishes sold out for today.
+
+Owners and managers
+- Menu: edit categories, change the order, duplicate dishes, move a dish to another category. Deleting a dish that was ordered works and keeps past orders.
+- Tables: rename, change or delete areas. Schedule: delete shifts, copy a week. Staff: change a role without a new invitation.
+- Z-report: cash, card, tips and removed dishes. Tax is the sum of what each order was charged; it was wrong where tax comes on top of the menu price.
+
+Automatic
+- Alerts for a guest waiting over 3 minutes, dishes running low or sold out, and ratings of 1 or 2 stars.
+- Dishes marked "sold out today" return the next morning. Shift reminders two hours before the start.
+- Daily sales report every morning in the notifications, and in Slack if connected. Off until turned on in Settings.
+
+Fixed
+- Opening hours of a dish were never saved. Tax rates with decimals (8.1%) were refused. Tax, location and Slack address could not be cleared.
+- A venue name without Latin letters got an empty web address, so its menu could not be opened and no second such venue could be created.
+- Browsers kept the answer "this visit has ended" for good, so a phone that joined the table again did not see its cart. The API now sends `Cache-Control: private, no-cache`.
+- Tapping "Call waiter" twice sent two calls. A shift could be offered twice, and offers stayed open after someone took the shift.
+- Analytics hours used UTC instead of the venue's clock. Broken ids and duplicates return a clear 4xx answer instead of a 500.
+- Scheduled jobs ran twice, and a Slack address that no longer works was tried forever (now three times).
+- The public menu no longer shows how often each dish was ordered. Kitchen and bar no longer receive guests' phone numbers.
+
 ### Interface refresh (December 2026)
 
 Look

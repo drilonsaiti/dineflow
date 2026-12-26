@@ -4,6 +4,7 @@ import { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowLeft, ChevronUp, MessageSquareText, Minus, Plus, Search } from 'lucide-react';
+import {useTranslations} from 'next-intl';
 import { PageLoading } from '@/components/PageHeader';
 import { usePublicMenu } from '@/hooks/usePublicMenu';
 import { useVenueBasics } from '@/hooks/useVenueBasics';
@@ -31,6 +32,8 @@ function lineKey(menuItemId: string, modifierOptionIds: string[]) {
 }
 
 export default function TakeOrderPage({ params }: { params: Promise<{ venueId: string; tableId: string }> }) {
+    const t = useTranslations('order');
+    const tc = useTranslations('common');
     const { venueId, tableId } = use(params);
     const router = useRouter();
     const showToast = useToast();
@@ -116,14 +119,14 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
                     modifiers: l.modifierOptionIds.map((id) => ({ modifierOptionId: id })),
                 })),
             });
-            showToast('Order placed', 'success');
+            showToast(t('placed'), 'success');
             router.push(`/admin/${venueId}/dashboard`);
         } catch (err: unknown) {
-            showToast(err instanceof Error ? err.message : 'Failed to place order', 'error');
+            showToast(err instanceof Error ? err.message : t('placeFailed'), 'error');
         }
     }
 
-    if (!menu) return <PageLoading label="Loading menu"/>;
+    if (!menu) return <PageLoading label={t('loadingMenu')}/>;
 
     const itemsInOrder = lines.reduce((sum, line) => sum + line.quantity, 0);
     const term = search.trim().toLowerCase();
@@ -134,13 +137,13 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
     return (
         <div className="mx-auto max-w-7xl p-4 pb-32 sm:p-6 sm:pb-32 lg:grid lg:grid-cols-[minmax(0,1fr)_21rem] lg:items-start lg:gap-6 lg:p-8">
             <div className="min-w-0">
-                <Link href={`/admin/${venueId}/tables-live`} className="btn-ghost -ml-3"><ArrowLeft className="h-4 w-4" aria-hidden/>Tables</Link>
-                <h1 className="text-2xl sm:text-[1.75rem] sm:leading-9">{table?.label ?? 'Take order'}</h1>
+                <Link href={`/admin/${venueId}/tables-live`} className="btn-ghost -ml-3"><ArrowLeft className="h-4 w-4" aria-hidden/>{t('tables')}</Link>
+                <h1 className="text-2xl sm:text-[1.75rem] sm:leading-9">{table?.label ?? t('takeOrder')}</h1>
 
                 <div className="sticky top-14 z-10 -mx-4 bg-surface-soft px-4 py-3 dark:bg-surface-dark sm:-mx-6 sm:px-6 lg:top-0 lg:mx-0 lg:px-0">
                     <div className="relative">
                         <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden/>
-                        <input type="search" aria-label="Find a dish or drink" className="input pl-10" placeholder="Find a dish or drink" value={search} onChange={(e) => setSearch(e.target.value)}/>
+                        <input type="search" aria-label={t('find')} className="input pl-10" placeholder={t('find')} value={search} onChange={(e) => setSearch(e.target.value)}/>
                     </div>
                 </div>
 
@@ -158,25 +161,25 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
                                             className={`relative flex min-h-[76px] flex-col justify-between gap-1 rounded-xl border bg-canvas p-3 text-left text-sm transition-colors active:bg-surface-card dark:bg-surface-dark-elevated dark:active:bg-white/10 ${itemCount > 0 ? 'border-primary dark:border-lime/60' : 'border-hairline hover:border-muted-soft/60 dark:border-white/10 dark:hover:border-white/25'}`}
                                         >
                                             <span className={`font-medium leading-5 text-ink dark:text-white ${itemCount > 0 ? 'pr-7' : ''}`}>{item.name}</span>
-                                            <span className="text-muted"><span>{formatCents(item.priceCents, currency)}</span>{item.modifierGroups?.length > 0 && ', choices'}</span>
-                                            {itemCount > 0 && <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-md bg-primary px-1.5 text-sm font-semibold text-white dark:bg-lime dark:text-ink">{itemCount}<span className="sr-only"> in this order</span></span>}
+                                            <span className="text-muted"><span>{formatCents(item.priceCents, currency)}</span>{item.modifierGroups?.length > 0 && t('choices')}</span>
+                                            {itemCount > 0 && <span className="absolute right-2 top-2 flex h-6 min-w-6 items-center justify-center rounded-md bg-primary px-1.5 text-sm font-semibold text-white dark:bg-lime dark:text-ink">{itemCount}<span className="sr-only">{t('inThisOrder')}</span></span>}
                                         </button>
                                     );
                                 })}
                             </div>
                         </section>
                     ))}
-                    {categories.length === 0 && <p className="rounded-xl border border-dashed border-hairline py-10 text-center text-sm text-muted dark:border-white/15">{term ? `Nothing on the menu matches “${search.trim()}”.` : 'No dishes are available right now.'}</p>}
+                    {categories.length === 0 && <p className="rounded-xl border border-dashed border-hairline py-10 text-center text-sm text-muted dark:border-white/15">{term ? t('noMatch', {search: search.trim()}) : t('noDishes')}</p>}
                 </div>
             </div>
 
-            <aside aria-label="Order" className={`fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-4 pt-2 dark:border-white/10 dark:bg-surface-dark-elevated sm:px-6 lg:sticky lg:top-8 lg:z-0 lg:flex lg:max-h-[calc(100dvh-4rem)] lg:flex-col lg:rounded-xl lg:border lg:p-5 ${lines.length === 0 ? 'hidden lg:flex' : ''}`} style={{paddingBottom: 'max(.75rem, env(safe-area-inset-bottom))'}}>
-                <h2 className="hidden text-lg lg:block">Order</h2>
-                {lines.length === 0 && <p className="mt-1 text-sm text-muted">Tap a dish to add it.</p>}
+            <aside aria-label={t('order')} className={`fixed inset-x-0 bottom-0 z-20 border-t border-hairline bg-canvas px-4 pt-2 dark:border-white/10 dark:bg-surface-dark-elevated sm:px-6 lg:sticky lg:top-8 lg:z-0 lg:flex lg:max-h-[calc(100dvh-4rem)] lg:flex-col lg:rounded-xl lg:border lg:p-5 ${lines.length === 0 ? 'hidden lg:flex' : ''}`} style={{paddingBottom: 'max(.75rem, env(safe-area-inset-bottom))'}}>
+                <h2 className="hidden text-lg lg:block">{t('order')}</h2>
+                {lines.length === 0 && <p className="mt-1 text-sm text-muted">{t('tapDish')}</p>}
                 {lines.length > 0 && <>
                     <button onClick={() => setShowLines(!showLines)} aria-expanded={showLines} className="flex min-h-11 w-full items-center justify-between text-sm font-medium text-ink dark:text-white lg:hidden">
-                        <span>{itemsInOrder} {itemsInOrder === 1 ? 'item' : 'items'}</span>
-                        <span className="flex items-center gap-1.5 text-muted">{showLines ? 'Hide order' : 'Edit order'}<ChevronUp className={`h-4 w-4 transition-transform ${showLines ? 'rotate-180' : ''}`} aria-hidden/></span>
+                        <span>{t('items', {count: itemsInOrder})}</span>
+                        <span className="flex items-center gap-1.5 text-muted">{showLines ? t('hideOrder') : t('editOrder')}<ChevronUp className={`h-4 w-4 transition-transform ${showLines ? 'rotate-180' : ''}`} aria-hidden/></span>
                     </button>
                     <div className={`${showLines ? 'block' : 'hidden'} max-h-[45dvh] overflow-y-auto overscroll-contain lg:mt-3 lg:block lg:max-h-none lg:flex-1`}>
                         <ul className="divide-y divide-hairline-soft dark:divide-white/[0.07]">
@@ -188,22 +191,22 @@ export default function TakeOrderPage({ params }: { params: Promise<{ venueId: s
                                     </div>
                                     {line.note && <p className="mt-1 text-sm text-warning-ink dark:text-[#f7cf82]">{line.note}</p>}
                                     <div className="mt-1.5 flex items-center justify-between">
-                                        <button onClick={() => setNoteLineIndex(i)} className="btn-ghost -ml-3 text-muted" aria-label={`${line.note ? 'Edit' : 'Add'} note for ${line.name}`}><MessageSquareText className="h-4 w-4" aria-hidden/>{line.note ? 'Edit note' : 'Add note'}</button>
+                                        <button onClick={() => setNoteLineIndex(i)} className="btn-ghost -ml-3 text-muted" aria-label={t(line.note ? 'editNoteFor' : 'addNoteFor', {name: line.name})}><MessageSquareText className="h-4 w-4" aria-hidden/>{line.note ? t('editNote') : t('addNote')}</button>
                                         <div className="flex items-center rounded-lg border border-hairline text-ink dark:border-white/15 dark:text-white">
-                                            <button onClick={() => updateQuantity(i, -1)} className="flex h-11 w-11 items-center justify-center" aria-label={`One less ${line.name}`}><Minus className="h-4 w-4" aria-hidden/></button>
+                                            <button onClick={() => updateQuantity(i, -1)} className="flex h-11 w-11 items-center justify-center" aria-label={t('oneLess', {name: line.name})}><Minus className="h-4 w-4" aria-hidden/></button>
                                             <span className="w-6 text-center text-sm font-semibold">{line.quantity}</span>
-                                            <button onClick={() => updateQuantity(i, 1)} className="flex h-11 w-11 items-center justify-center" aria-label={`One more ${line.name}`}><Plus className="h-4 w-4" aria-hidden/></button>
+                                            <button onClick={() => updateQuantity(i, 1)} className="flex h-11 w-11 items-center justify-center" aria-label={t('oneMore', {name: line.name})}><Plus className="h-4 w-4" aria-hidden/></button>
                                         </div>
                                     </div>
                                 </li>
                             ))}
                         </ul>
-                        <label className="mt-2 block pb-2 text-sm font-medium text-ink dark:text-white">Guest name <span className="font-normal text-muted">(optional)</span>
+                        <label className="mt-2 block pb-2 text-sm font-medium text-ink dark:text-white">{t('guestName')} <span className="font-normal text-muted">{tc('optional')}</span>
                             <input className="input mt-1.5 font-normal" value={customerName} onChange={(e) => setCustomerName(e.target.value)}/>
                         </label>
                     </div>
                     <button onClick={submit} disabled={placeOrderMutation.isPending} className="btn-primary mt-1 w-full justify-between lg:mt-3">
-                        {placeOrderMutation.isPending ? <span className="mx-auto">Placing order…</span> : <><span>Place order</span><span>{formatCents(totalCents, currency)}</span></>}
+                        {placeOrderMutation.isPending ? <span className="mx-auto">{t('placing')}</span> : <><span>{t('place')}</span><span>{formatCents(totalCents, currency)}</span></>}
                     </button>
                 </>}
             </aside>
@@ -248,6 +251,8 @@ function ModifierPickerDialog({
     onClose: () => void;
     onConfirm: (modifierOptionIds: string[], modifierNames: string[]) => void;
 }) {
+    const t = useTranslations('order');
+    const tc = useTranslations('common');
     const [selected, setSelected] = useState<Record<string, string[]>>({});
 
     function toggle(groupId: string, optionId: string, maxSelect: number) {
@@ -291,7 +296,7 @@ function ModifierPickerDialog({
                         <div key={group.id}>
                             <p className="text-sm font-medium text-ink dark:text-white">
                                 {group.name}
-                                {group.isRequired && <span className="ml-1.5 font-normal text-muted">required</span>}
+                                {group.isRequired && <span className="ml-1.5 font-normal text-muted">{t('required')}</span>}
                             </p>
                             <div className="mt-2 flex flex-wrap gap-2">
                                 {group.options.map((option: any) => {
@@ -318,8 +323,8 @@ function ModifierPickerDialog({
                 </div>
 
                 <div className="mt-6 flex justify-end gap-2">
-                    <button className="btn-secondary" onClick={onClose}>Cancel</button>
-                    <button className="btn-primary" onClick={confirm}>Add to order</button>
+                    <button className="btn-secondary" onClick={onClose}>{tc('cancel')}</button>
+                    <button className="btn-primary" onClick={confirm}>{t('addToOrder')}</button>
                 </div>
             </DialogContent>
         </Dialog>
@@ -335,23 +340,25 @@ function NoteDialog({
     onClose: () => void;
     onSave: (note: string) => void;
 }) {
+    const t = useTranslations('order');
+    const tc = useTranslations('common');
     const [note, setNote] = useState(initialNote);
 
     return (
         <Dialog open onOpenChange={(open) => !open && onClose()}>
             <DialogContent>
-                <DialogTitle>Note for the kitchen</DialogTitle>
+                <DialogTitle>{t('kitchenNote')}</DialogTitle>
                 <textarea
                     className="input mt-3"
                     rows={2}
-                    placeholder="No onions, extra spicy, etc."
+                    placeholder={t('noteExample')}
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     autoFocus
                 />
                 <div className="mt-4 flex justify-end gap-2">
-                    <button className="btn-secondary" onClick={onClose}>Cancel</button>
-                    <button className="btn-primary" onClick={() => onSave(note)}>Save</button>
+                    <button className="btn-secondary" onClick={onClose}>{tc('cancel')}</button>
+                    <button className="btn-primary" onClick={() => onSave(note)}>{tc('save')}</button>
                 </div>
             </DialogContent>
         </Dialog>

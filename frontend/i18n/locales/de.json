@@ -10,7 +10,10 @@
     "excludeAllergens": "Ausschließen (Allergene)",
     "noItemsMatchFilters": "Keine Artikel in dieser Kategorie entsprechen deinen Filtern.",
     "clearFilters": "Filter zurücksetzen",
-    "categories": "Speisekategorien"
+    "categories": "Speisekategorien",
+    "search": "Speisekarte durchsuchen",
+    "closeSearch": "Suche schließen",
+    "noSearchResults": "Nichts auf der Karte passt zu „{term}“."
   },
   "itemDetail": {
     "required": "Pflichtauswahl",
@@ -69,11 +72,9 @@
     "typicalWait": "Übliche Wartezeit: ~{minutes} Min.",
     "total": "Gesamt",
     "callWaiter": "Service rufen",
-    "payCash": "Bar bezahlen",
     "splitBillPrompt": "Rechnung teilen? Wie viele Gäste?",
     "noTip": "Kein Trinkgeld",
     "requestBill": "Rechnung anfordern",
-    "justBringBill": "Einfach die Rechnung bringen",
     "alreadyRequestedBill": "Jemand an diesem Tisch hat die Rechnung bereits angefordert",
     "splittingWays": "— auf {n} Personen aufgeteilt",
     "tapToAdjust": ". Unten kannst du dies anpassen.",
@@ -90,7 +91,15 @@
     "orderStatus": "Bestellstatus",
     "itemizedBill": "Detaillierte Rechnung",
     "addTip": "Trinkgeld hinzufügen",
-    "starLabel": "{n} von 5 Sternen"
+    "starLabel": "{n} von 5 Sternen",
+    "pay": "Bezahlen",
+    "payHow": "Wie möchtest du bezahlen?",
+    "cash": "Bar",
+    "card": "Karte",
+    "billBroughtCard": "Das Servicepersonal kommt mit dem Kartengerät an deinen Tisch.",
+    "orderAgain": "Noch einmal dasselbe bestellen",
+    "skipped": "Nicht mehr verfügbar: {names}",
+    "leaveReview": "Öffentliche Bewertung schreiben"
   },
   "tab": {
     "loading": "Wird geladen…",
@@ -98,7 +107,9 @@
     "subtitle": "Alles, was bisher bestellt wurde, aufgeschlüsselt nach Person.",
     "nothingOrdered": "Noch nichts bestellt.",
     "note": "Notiz",
-    "tableTotal": "Gesamtsumme des Tisches"
+    "tableTotal": "Gesamtsumme des Tisches",
+    "shared": "Gemeinsam",
+    "orders": "Bestellungen"
   },
   "offline": {
     "banner": "Du bist offline — die zuletzt geladene Speisekarte wird angezeigt. Bestellungen sind pausiert, bis du wieder online bist."
@@ -131,5 +142,21 @@
     "join": "Beitreten",
     "joining": "Wird verbunden…",
     "wrongCode": "Der Code ist falsch oder abgelaufen. Frag das Personal nach einem neuen."
+  },
+  "paused": {
+    "until": "Bestellungen per Handy sind gerade pausiert. Ab {time} kannst du wieder bestellen.",
+    "today": "Bestellungen per Handy sind für heute geschlossen. Das Servicepersonal nimmt deine Bestellung gern auf."
+  },
+  "wifi": {
+    "title": "WLAN",
+    "network": "Netzwerk",
+    "password": "Passwort",
+    "copy": "Passwort kopieren",
+    "copied": "Kopiert"
+  },
+  "ended": {
+    "title": "Danke für deinen Besuch",
+    "text": "Dein Tisch ist abgerechnet.",
+    "stay": "Bleibst du noch? Frag nach einem neuen Tischcode, um wieder zu bestellen."
   }
 }

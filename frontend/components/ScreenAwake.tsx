@@ -1,6 +1,8 @@
 'use client';
 import {useEffect,useState} from 'react';
+import {useTranslations} from 'next-intl';
 export function ScreenAwake(){
+    const tc = useTranslations('common');
     const [wanted,setWanted]=useState(false);
     const [error,setError]=useState(false);
     useEffect(()=>{
@@ -15,5 +17,5 @@ export function ScreenAwake(){
         void acquire();document.addEventListener('visibilitychange',acquire);
         return ()=>{disposed=true;document.removeEventListener('visibilitychange',acquire);void handle?.release();};
     },[wanted]);
-    return <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" checked={wanted} onChange={e=>{setError(false);setWanted(e.target.checked);}}/>Keep screen awake {error && <span role="status">Unavailable</span>}</label>;
+    return <label className="inline-flex min-h-11 items-center gap-2"><input type="checkbox" checked={wanted} onChange={e=>{setError(false);setWanted(e.target.checked);}}/>{tc('keepAwake')} {error && <span role="status">{tc('unavailable')}</span>}</label>;
 }

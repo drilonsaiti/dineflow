@@ -59,7 +59,11 @@
 .df-settings button, .df-settings select { min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); background: var(--paper); border-radius: 8px; color: var(--ink); }
 .df-settings [aria-pressed=true] { background: var(--quiet); }
 .df-hint { color: var(--muted); }
-.df-filters { gap: 6px; overflow-x: auto; margin: 14px 0 16px; scrollbar-width: none; }
+.df-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 16px; }
+.df-filters { gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.df-service { display: flex; flex: none; gap: 6px; }
+.df-service > button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font-size: 15px; font-weight: 500; }
+.df-service svg { width: 18px; height: 18px; }
 .df-filters::-webkit-scrollbar { display: none; }
 .df-filters button { display: flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; font-weight: 500; font-size: 15px; color: var(--ink); background: var(--paper); }
 .df-filters span { font-variant-numeric: tabular-nums; color: var(--muted); }
@@ -100,6 +104,8 @@
 .df-item em { font-weight: 400; font-style: normal; color: var(--muted); }
 .df-item small { display: block; margin-top: 2px; font-size: 15px; font-weight: 500; color: var(--soon); }
 .df-note { margin: 6px 8px 4px 0; background: var(--note); padding: 8px 12px; border-radius: 6px; font-size: 15px; color: var(--ink); }
+.df-line.removed { min-height: 40px; }
+.df-line.removed .df-item small { color: var(--late); }
 .df-line.done b, .df-line.done .df-item > span { text-decoration: line-through; color: var(--muted); font-weight: 400; }
 .df-diet { border: 1px solid currentColor; color: var(--muted); border-radius: 2px; width: 11px; height: 11px; margin-top: 18px; display: grid; place-items: center; }
 .df-diet:not(.veg, .meat) { visibility: hidden; }
@@ -126,6 +132,10 @@
 .df-empty h2 { margin-bottom: 4px; font-size: 18px; color: var(--ink); }
 .df-alert { margin-bottom: 14px; padding: 6px 6px 6px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; min-height: 44px; border-radius: 10px; background: var(--soon-soft); color: var(--soon); font-size: 15px; }
 .df-alert button { min-height: 44px; padding-inline: 12px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* The dot alone is enough on a phone: without a connection a line below says so. */
+@media(max-width:419px) { .df-connection { font-size: 0; gap: 0; } .df-title h1.long { font-size: clamp(1.0625rem, 5.6vw, 1.5rem); } }
+@media(max-width:359px) { .df-title { gap: 6px; } .df-tools { gap: 0; } .df-tools button { width: 40px; } }
+@media(max-width:639px) { .df-service span { display: none; } }
 @media(min-width:640px) { .df-board { padding: 24px; } .df-title h1 { font-size: 1.75rem; line-height: 2.25rem; } }
 @media(min-width:1024px) { .df-board { padding: 28px 32px 40px; } }
 @media(prefers-reduced-motion:reduce) { .df-board *, .df-ticket * { transition: none !important; } }

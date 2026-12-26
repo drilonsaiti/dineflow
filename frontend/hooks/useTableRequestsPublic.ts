@@ -17,7 +17,7 @@ export function useActiveTableRequests(tableToken: string) {
 export function useCreateTableRequest(tableToken: string) {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (data: { type: 'CALL_WAITER' | 'REQUEST_BILL_CASH'; guestCount?: number; tipPercent?: number }) =>
+        mutationFn: (data: { type: 'CALL_WAITER' | 'REQUEST_BILL_CASH'; paymentMethod?: 'CASH' | 'CARD'; guestCount?: number; tipPercent?: number }) =>
             api.post<any>('/public/table-requests', { tableToken, sessionToken: getSessionToken(tableToken), ...data }),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.activeTableRequests(tableToken) }),
     });

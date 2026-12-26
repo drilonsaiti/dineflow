@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {render,screen,fireEvent,cleanup} from '@testing-library/react';
 import {afterEach,expect,test,vi} from 'vitest';
+import {StaffTexts} from '@/i18n/StaffTexts';
 import {TicketBoard} from './TicketBoard';
 import type {StaffOrder} from '@/lib/tickets';
 
@@ -19,7 +20,7 @@ test('a clock tick updates the late filter without rebuilding item rows', () => 
     const props={orders:[order,pickUp],venueId:'v',now:Date.parse(createdAt)+599000,threshold:10,timezone:'UTC',
         actions:{role:'KITCHEN',claimed:[],pending:[],error:'',act:async()=>{}},online:true,
         loading:false,failed:false,refresh:()=>{},station:'',setStation:()=>{}};
-    const view=render(<TicketBoard {...props}/>);
+    const view=render(<TicketBoard {...props}/>,{wrapper:StaffTexts});
     expect(screen.getByRole('button',{name:'Delayed 0'})).toBeDefined();
     const reads=name.mock.calls.length;
     view.rerender(<TicketBoard {...props} now={props.now+1000}/>);

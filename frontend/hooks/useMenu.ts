@@ -38,6 +38,24 @@ export function useCreateCategory(venueId: string) {
     });
 }
 
+export function useUpdateCategory(venueId: string) {
+    const invalidate = useInvalidateMenu(venueId);
+    return useMutation({
+        mutationFn: ({id, ...data}: { id: string; name: string; description: string | null; station: string | null }) =>
+            api.patch(`/venues/${venueId}/menu/categories/${id}`, data),
+        onSuccess: invalidate,
+    });
+}
+
+/** Saves the order guests see. Pass every id of the list, in its new order. */
+export function useReorderMenu(venueId: string, kind: 'categories' | 'items') {
+    const invalidate = useInvalidateMenu(venueId);
+    return useMutation({
+        mutationFn: (orderedIds: string[]) => api.post(`/venues/${venueId}/menu/${kind}/reorder`, {orderedIds}),
+        onSuccess: invalidate,
+    });
+}
+
 export function useDeleteCategory(venueId: string) {
     const invalidate = useInvalidateMenu(venueId);
     return useMutation({
@@ -49,8 +67,8 @@ export function useDeleteCategory(venueId: string) {
 export function useToggleItemAvailability(venueId: string) {
     const invalidate = useInvalidateMenu(venueId);
     return useMutation({
-        mutationFn: ({itemId, isAvailable}: { itemId: string; isAvailable: boolean }) =>
-            api.patch(`/venues/${venueId}/menu/items/${itemId}/availability`, {isAvailable}),
+        mutationFn: ({itemId, isAvailable, untilTomorrow}: { itemId: string; isAvailable: boolean; untilTomorrow?: boolean }) =>
+            api.patch(`/venues/${venueId}/menu/items/${itemId}/availability`, {isAvailable, untilTomorrow}),
         onSuccess: invalidate,
     });
 }

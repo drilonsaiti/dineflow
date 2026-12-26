@@ -1,12 +1,17 @@
 'use client';
 
 import {use} from 'react';
+import Link from 'next/link';
+import {ChevronRight} from 'lucide-react';
 import {useTranslations} from 'next-intl';
+import {TableHelp} from '@/components/TableHelp';
 import {useTableTab} from '@/hooks/useTableRequestsPublic';
 import {useVenueCurrencyPublic} from '../layout';
 import {formatCents} from '@/lib/money';
 import {getSessionToken} from '@/lib/session';
 import {GuestLoadError} from '@/components/GuestLoadError';
+
+const STATUS: Record<string, string> = {RECEIVED: 'statusReceived', VIEWED: 'statusViewed', PREPARING: 'statusPreparing', READY: 'statusReady', SERVED: 'statusServed'};
 
 export default function TableTabPage({
                                          params,
@@ -16,10 +21,11 @@ export default function TableTabPage({
         token: string;
     }>;
 }) {
-    const {token} = use(params);
+    const {token, venueSlug} = use(params);
 
     const t = useTranslations('tab');
     const tCommon = useTranslations('common');
+    const tStatus = useTranslations('tracking');
 
     const currency = useVenueCurrencyPublic();
 
@@ -46,6 +52,9 @@ export default function TableTabPage({
         return <p className="px-4 py-16 text-center text-lg font-medium text-ink dark:text-white">{t('nothingOrdered')}</p>;
     }
 
+    // The server calls everything ordered without a name "Shared".
+    const nameOf = (label: string) => label === 'Shared' ? t('shared') : label;
+
     return (
         <div className="px-4 pt-6">
             <h1 className="text-2xl">{t('title')}</h1>
@@ -54,9 +63,9 @@ export default function TableTabPage({
 
             <div className="mt-5 divide-y divide-hairline border-y border-hairline dark:divide-white/10 dark:border-white/10">
                 {tab.byPerson.map((person: any) => (
-                    <section key={person.label} aria-label={person.label} className="py-4">
+                    <section key={person.label} aria-label={nameOf(person.label)} className="py-4">
                         <div className="flex items-baseline justify-between gap-4 text-ink dark:text-white">
-                            <h2 className="text-base">{person.label}</h2>
+                            <h2 className="text-base">{nameOf(person.label)}</h2>
                             <p className="font-semibold">{formatCents(person.totalCents, currency)}</p>
                         </div>
                         <ul className="mt-2 space-y-1.5 text-body dark:text-gray-300">
@@ -72,6 +81,17 @@ export default function TableTabPage({
                 ))}
             </div>
             <div className="flex items-baseline justify-between py-5 text-xl font-semibold text-ink dark:text-white"><span>{t('tableTotal')}</span><span>{formatCents(tab.grandTotalCents, currency)}</span></div>
+            <TableHelp token={token} currency={currency}/>
+            <h2 className="mt-8 text-lg">{t('orders')}</h2>
+            <ul className="mt-1 divide-y divide-hairline-soft dark:divide-white/[0.07]">
+                {tab.orders.map((order: {id: string; dailyNumber: number; status: string}) => <li key={order.id}>
+                    <Link href={`/r/${venueSlug}/t/${token}/order/${order.id}`} className="flex min-h-[52px] items-center gap-3 text-ink dark:text-white">
+                        <span className="flex-1 font-medium">{tStatus('orderLabel')} #{order.dailyNumber}</span>
+                        <span className={order.status === 'READY' ? 'font-medium' : 'text-muted'}>{tStatus(STATUS[order.status])}</span>
+                        <ChevronRight className="h-5 w-5 shrink-0 text-muted" aria-hidden/>
+                    </Link>
+                </li>)}
+            </ul>
         </div>
     );
 }

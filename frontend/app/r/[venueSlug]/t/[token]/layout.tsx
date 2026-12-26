@@ -1,13 +1,16 @@
 'use client';
 
-import {createContext, ReactNode, useContext, useState} from 'react';
-import {useParams, usePathname} from 'next/navigation';
+import {createContext, ReactNode, useContext, useEffect, useState} from 'react';
+import {useParams, usePathname, useRouter} from 'next/navigation';
 import Link from 'next/link';
-import {ChevronRight, Globe, Moon, ReceiptText, Sun} from 'lucide-react';
+import {ChevronRight, CircleCheck, Globe, Hand, Moon, ReceiptText, Sun} from 'lucide-react';
 
 import {formatCents} from '@/lib/money';
 import {CartProvider, useCart} from '@/components/CartContext';
 import {VisitPairing} from '@/components/VisitPairing';
+import {GuestWifi, PausedBanner, VisitEnded} from '@/components/GuestNotices';
+import {useCreateTableRequest} from '@/hooks/useTableRequestsPublic';
+import {moveSession} from '@/lib/session';
 import {useTheme} from '@/components/ThemeProvider';
 import {brandColors} from '@/lib/brand';
 import {useOnlineStatus} from '@/lib/online-status';
@@ -45,6 +48,11 @@ export interface TableInfo {
         name: string;
     } | null;
     paired: boolean;
+    movedTo: {token: string; label: string} | null;
+    ended: {orderId: string | null; rated: boolean} | null;
+    ordersPausedUntil: string | null;
+    wifi: {name: string; password: string | null} | null;
+    reviewUrl: string | null;
 }
 
 const VenueCurrencyContext = createContext<string>('USD');
@@ -134,8 +142,17 @@ function TableLayoutContent({
     const {theme} = useTheme();
 
     const pathname = usePathname();
-    const {data: info, error, refetch} = useTableInfo(token);
+    const router = useRouter();
+    const {data: info, error, refetch} = useTableInfo(token) as {data?: TableInfo; error: unknown; refetch: () => void};
     const tableGone = error instanceof ApiError && (error.status === 404 || error.status === 410);
+
+    // Staff moved the party: carry on at the new table, on the same page.
+    const movedTo = info?.movedTo?.token;
+    useEffect(() => {
+        if (!movedTo) return;
+        moveSession(token, movedTo);
+        router.replace((pathname ?? '').replace(`/t/${token}`, `/t/${movedTo}`));
+    }, [movedTo, token, pathname, router]);
 
     // A failed background refresh keeps the page the guest is using; only a
     // first load that failed, or a table that is gone, replaces it.
@@ -143,7 +160,7 @@ function TableLayoutContent({
         return <GuestLoadError error={error} onRetry={() => refetch()} fullScreen scope="table"/>;
     }
 
-    if (!info) {
+    if (!info || movedTo) {
         return (
             <div role="status" aria-label={t('menu.loading')} className="min-h-screen bg-canvas dark:bg-surface-dark">
                 <div className="h-[72px] bg-surface-strong motion-safe:animate-pulse dark:bg-white/10"/>
@@ -194,13 +211,20 @@ function TableLayoutContent({
                                 </div>
                             )}
 
+                            {info.paired && info.ordersPausedUntil && <PausedBanner until={info.ordersPausedUntil}/>}
+
                             <main className={`mx-auto w-full flex-1 ${pathname === menuPath ? 'max-w-5xl' : 'max-w-xl'}`}>
+                                {info.ended && <VisitEnded token={token} orderId={info.ended.rated ? null : info.ended.orderId} reviewUrl={info.reviewUrl}/>}
                                 {!info.paired && <VisitPairing token={token}/>}
                                 {(info.paired || pathname === menuPath) && children}
                             </main>
 
-                            <GuestThemeToggle/>
-                            <CartBar venueSlug={venueSlug} token={token} currency={info.venue.currency}/>
+                            <footer className="flex flex-wrap items-center justify-center gap-x-2 px-4 py-6">
+                                {info.paired && pathname === menuPath && <CallWaiter token={token}/>}
+                                {info.wifi && <GuestWifi {...info.wifi}/>}
+                                <GuestThemeToggle/>
+                            </footer>
+                            {info.paired && <CartBar venueSlug={venueSlug} token={token} currency={info.venue.currency}/>}
                         </div>
                     </CartProvider>
                 </VenueLanguagesContext.Provider>
@@ -209,14 +233,21 @@ function TableLayoutContent({
     );
 }
 
+/** For guests who need someone before they have ordered. */
+function CallWaiter({token}: {token: string}) {
+    const t = useTranslations('tracking');
+    const call = useCreateTableRequest(token);
+    return <button type="button" onClick={() => call.mutate({type: 'CALL_WAITER'})} disabled={call.isPending || call.isSuccess} className="btn-ghost text-muted disabled:!opacity-100">
+        {call.isSuccess ? <CircleCheck className="h-4 w-4 text-success" aria-hidden/> : <Hand className="h-4 w-4" aria-hidden/>}<span aria-live="polite">{call.isSuccess ? t('waiterOnWay') : t('callWaiter')}</span>
+    </button>;
+}
+
 function GuestThemeToggle() {
     const {theme, toggleTheme} = useTheme();
     const t = useTranslations('common');
     const dark = theme === 'dark';
     const Icon = dark ? Sun : Moon;
-    return <footer className="flex justify-center px-4 py-6">
-        <button type="button" onClick={toggleTheme} className="btn-ghost text-muted"><Icon className="h-4 w-4" aria-hidden/>{dark ? t('lightMode') : t('darkMode')}</button>
-    </footer>;
+    return <button type="button" onClick={toggleTheme} className="btn-ghost text-muted"><Icon className="h-4 w-4" aria-hidden/>{dark ? t('lightMode') : t('darkMode')}</button>;
 }
 
 function HeaderLanguageSelector() {

@@ -16,6 +16,9 @@ interface ZReport {
     averageOrderValueCents: number;
     bestSellerName: string | null;
     busiestHour: number | null;
+    payments: { method: 'CASH' | 'CARD' | 'OTHER'; count: number; amountCents: number; tipsCents: number }[];
+    tipsCents: number;
+    removedItems: { count: number; amountCents: number };
     note: string;
 }
 

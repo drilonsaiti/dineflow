@@ -1,5 +1,6 @@
 'use client';
 
+import {useTranslations} from 'next-intl';
 import {cn} from '@/lib/utils';
 import {
     Dialog,
@@ -14,7 +15,7 @@ export function ConfirmDialog({
                                   onOpenChange,
                                   title,
                                   description,
-                                  confirmLabel = 'Confirm',
+                                  confirmLabel,
                                   danger = false,
                                   onConfirm,
                               }: {
@@ -26,6 +27,7 @@ export function ConfirmDialog({
     danger?: boolean;
     onConfirm: () => void | Promise<void>;
 }) {
+    const tc = useTranslations('common');
     async function handleConfirm() {
         await onConfirm();
         onOpenChange(false);
@@ -43,7 +45,7 @@ export function ConfirmDialog({
                 <div className="mt-6 flex justify-end gap-2">
                     <DialogClose asChild>
                         <button type="button" className="btn-secondary">
-                            Cancel
+                            {tc('cancel')}
                         </button>
                     </DialogClose>
 
@@ -54,7 +56,7 @@ export function ConfirmDialog({
                         )}
                         onClick={handleConfirm}
                     >
-                        {confirmLabel}
+                        {confirmLabel ?? tc('confirm')}
                     </button>
                 </div>
             </DialogContent>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api';
+import { api, ApiError } from '@/lib/api';
 import { queryKeys } from '@/lib/query-keys';
 import { getSessionToken, sessionHeaders } from '@/lib/session';
 
@@ -21,14 +21,25 @@ export interface SharedCartLine {
 }
 
 export function useTableCart(tableToken: string) {
+    const queryClient = useQueryClient();
     return useQuery({
         queryKey: queryKeys.tableCart(tableToken),
-        queryFn: () => api.get<SharedCartLine[]>(`/public/table-cart/${tableToken}`, sessionHeaders(tableToken)),
+        queryFn: async () => {
+            try {
+                return await api.get<SharedCartLine[]>(`/public/table-cart/${tableToken}`, sessionHeaders(tableToken));
+            } catch (error) {
+                // The visit is over or moved to another table. Look at once
+                // instead of leaving the guest on a table that isn't theirs.
+                const table = queryKeys.tableInfo(tableToken);
+                if (error instanceof ApiError && error.status === 410 && queryClient.getQueryData<{paired: boolean}>(table)?.paired) void queryClient.invalidateQueries({ queryKey: table });
+                throw error;
+            }
+        },
         enabled: Boolean(getSessionToken(tableToken)),
         // Other guests at the table add to the same cart. 5s keeps it feeling
         // shared without one phone using a big share of the rate limit;
-        // polling pauses while the tab is hidden.
-        refetchInterval: 5000,
+        // polling pauses while the tab is hidden, and stops once the visit is over.
+        refetchInterval: (query) => query.state.error instanceof ApiError && query.state.error.status === 410 ? false : 5000,
     });
 }
 
@@ -80,6 +91,16 @@ export function useRemoveCartItem(tableToken: string) {
         mutationFn: (itemId: string) => {
             return api.delete(`/public/table-cart/${tableToken}/items/${itemId}`, sessionHeaders(tableToken));
         },
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tableCart(tableToken) }),
+    });
+}
+
+/** Puts the dishes of an earlier order back into the cart. */
+export function useOrderAgain(tableToken: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ orderId, addedByLabel }: { orderId: string; addedByLabel?: string }) =>
+            api.post<{ added: number; skipped: string[] }>(`/public/table-cart/${tableToken}/again`, { orderId, addedByLabel }, sessionHeaders(tableToken)),
         onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.tableCart(tableToken) }),
     });
 }

@@ -1,8 +1,10 @@
 'use client';
 
-import {useEffect} from 'react';
-import {Banknote, Hand} from 'lucide-react';
-import {formatElapsed} from '@/lib/elapsed';
+import {useEffect, useState} from 'react';
+import {Banknote, CreditCard, Hand} from 'lucide-react';
+import {useTranslations} from 'next-intl';
+import {BillDialog} from '@/components/BillDialog';
+import {useElapsed} from '@/lib/elapsed';
 import {playNotificationSound} from '@/lib/notification-sound';
 import {acquireSocket} from '@/lib/socket';
 import {
@@ -12,12 +14,16 @@ import {
     useTableRequestSocketSync,
 } from '@/hooks/useTableRequests';
 
-const LABELS: Record<string, { text: string; icon: typeof Hand }> = {
-    CALL_WAITER: {text: 'is calling a waiter', icon: Hand},
-    REQUEST_BILL_CASH: {text: 'wants to pay in cash', icon: Banknote},
-};
+function describe(request: {type: string; paymentMethod?: string | null}) {
+    if (request.type === 'CALL_WAITER') return {text: 'callsWaiter', icon: Hand};
+    return request.paymentMethod === 'CARD' ? {text: 'wantsCard', icon: CreditCard} : {text: 'wantsCash', icon: Banknote};
+}
 
-export function TableRequestsPanel({venueId, soundOn = false}: {venueId: string; soundOn?: boolean}) {
+export function TableRequestsPanel({venueId, soundOn = false, role = ''}: {venueId: string; soundOn?: boolean; role?: string}) {
+    const t = useTranslations('orders');
+    const elapsed = useElapsed();
+    const canServe = ['OWNER', 'MANAGER', 'STAFF'].includes(role); // kitchen and bar see calls but can't answer them
+    const [paying, setPaying] = useState<{id: string; label: string; request: {id: string; sessionId: string | null}} | null>(null);
     const {data: requests = []} = useTableRequests(venueId);
     const acknowledgeMutation = useAcknowledgeTableRequest(venueId);
     const resolveMutation = useResolveTableRequest(venueId);
@@ -45,32 +51,33 @@ export function TableRequestsPanel({venueId, soundOn = false}: {venueId: string;
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [venueId, soundOn]);
 
-    if (requests.length === 0) return null;
+    if (requests.length === 0 && !paying) return null;
 
-    return (
-        <section aria-label="Table requests" className="mb-4 divide-y divide-warning/25 overflow-hidden rounded-xl border border-warning/50 bg-[#fdf6e3] dark:divide-warning/15 dark:border-warning/30 dark:bg-[#2f2a1a]">
+    return <>
+        {paying && <BillDialog venueId={venueId} tableId={paying.id} label={paying.label} request={paying.request} canRemove={role !== 'STAFF'} onClose={() => setPaying(null)}/>}
+        {requests.length > 0 && <section aria-label={t('requests')} className="mb-4 divide-y divide-warning/25 overflow-hidden rounded-xl border border-warning/50 bg-[#fdf6e3] dark:divide-warning/15 dark:border-warning/30 dark:bg-[#2f2a1a]">
             {requests.map((req) => {
-                const {text, icon: Icon} = LABELS[req.type];
+                const {text, icon: Icon} = describe(req);
                 return (
                     <div key={req.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 pl-4 pr-2 text-ink dark:text-white">
                         <Icon className="h-5 w-5 shrink-0 text-warning-ink dark:text-warning" aria-hidden/>
                         <p className="min-w-[11rem] flex-1 text-base">
-                            <span className="font-semibold">{req.table.label}</span> {text}
-                            <span className="ml-2 text-sm text-warning-ink dark:text-[#f7cf82]">{formatElapsed(req.createdAt)}</span>
+                            {t.rich(text, {table: req.table.label, b: (chunk) => <span className="font-semibold">{chunk}</span>})}
+                            <span className="ml-2 text-sm text-warning-ink dark:text-[#f7cf82]">{elapsed(req.createdAt)}</span>
                         </p>
-                        <div className="flex gap-2">
+                        {canServe && <div className="flex gap-2">
                             {req.status === 'PENDING' && (
                                 <button onClick={() => acknowledgeMutation.mutate(req.id)} className="btn-secondary !px-4">
-                                    On my way
+                                    {t('onMyWay')}
                                 </button>
                             )}
-                            <button onClick={() => resolveMutation.mutate(req.id)} className="btn-primary !px-4">
-                                Done
-                            </button>
-                        </div>
+                            {req.type === 'CALL_WAITER'
+                                ? <button onClick={() => resolveMutation.mutate(req.id)} className="btn-primary !px-4">{t('done')}</button>
+                                : <button onClick={() => setPaying({id: req.tableId, label: req.table.label, request: {id: req.id, sessionId: req.sessionId}})} className="btn-primary !px-4">{t('takePayment')}</button>}
+                        </div>}
                     </div>
                 );
             })}
-        </section>
-    );
+        </section>}
+    </>;
 }

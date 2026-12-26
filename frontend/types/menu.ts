@@ -15,8 +15,10 @@ export interface MenuItem {
     modifierGroups: ModifierGroup[];
     stockCount: number | null;
     lowStockThreshold: number | null;
-    availableFrom?: string
+    availableFrom?: string | null;
     availableTo?: string | null;
+    /** Set while a dish is sold out for today only. */
+    backAt?: string | null;
     translations: {};
 }
 
@@ -25,6 +27,7 @@ export interface MenuCategory {
     name: string;
     description: string | null;
     displayOrder: number;
+    station?: string | null;
     items: MenuItem[];
 }
 
@@ -49,7 +52,8 @@ export interface PublicMenuItem {
     priceCents: number;
     isAvailable: boolean;
     isRecommended: boolean;
-    orderCountToday: number;
+    /** 1 for the most ordered dish today; null for the rest. */
+    popularRank: number | null;
     availableTo: string | null;
     stockCount: number | null;
 

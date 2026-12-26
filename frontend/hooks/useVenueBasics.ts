@@ -20,6 +20,7 @@ interface VenueBasics {
     plan: string;
     autoPrintTickets: boolean;
     supportedLanguages: string[];
+    ordersPausedUntil: string | null;
 }
 
 /** Single source of truth for the /basics endpoint — useVenueCurrency and

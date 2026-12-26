@@ -2,7 +2,7 @@
 
 import {createContext, ReactNode, useContext, useEffect, useState} from 'react';
 import {ApiError} from '@/lib/api';
-import {getSessionToken} from '@/lib/session';
+import {getSessionToken, guestNameKey} from '@/lib/session';
 import {
     SharedCartLine,
     useAddCartItem,
@@ -32,10 +32,6 @@ interface CartContextValue {
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
-
-function guestNameKey(token: string) {
-    return `qr-saas:guest-name:${token}`;
-}
 
 export function CartProvider({token, children}: { token: string; children: ReactNode }) {
     const {data: lines = [], isLoading} = useTableCart(token);

@@ -10,7 +10,10 @@
     "excludeAllergens": "Përjashto (alergjenët)",
     "noItemsMatchFilters": "Asnjë artikull në këtë kategori nuk përputhet me filtrat tuaj.",
     "clearFilters": "Hiq filtrat",
-    "categories": "Kategoritë e menysë"
+    "categories": "Kategoritë e menysë",
+    "search": "Kërkoni në menu",
+    "closeSearch": "Mbyllni kërkimin",
+    "noSearchResults": "Asgjë në menu nuk përputhet me “{term}”."
   },
   "itemDetail": {
     "required": "E detyrueshme",
@@ -69,11 +72,9 @@
     "typicalWait": "Koha e zakonshme e pritjes: ~{minutes} min",
     "total": "Totali",
     "callWaiter": "Thirr kamarierin",
-    "payCash": "Paguaj me para në dorë",
     "splitBillPrompt": "Dëshironi ta ndani faturën? Sa persona?",
     "noTip": "Pa bakshish",
     "requestBill": "Kërko faturën",
-    "justBringBill": "Thjesht sillni faturën",
     "alreadyRequestedBill": "Dikush në këtë tavolinë e ka kërkuar tashmë faturën",
     "splittingWays": "— ndahet në {n} pjesë",
     "tapToAdjust": ". Shtypni më poshtë për ta ndryshuar.",
@@ -90,7 +91,15 @@
     "orderStatus": "Statusi i porosisë",
     "itemizedBill": "Fatura e detajuar",
     "addTip": "Shto bakshish",
-    "starLabel": "{n} nga 5 yje"
+    "starLabel": "{n} nga 5 yje",
+    "pay": "Paguani",
+    "payHow": "Si dëshironi të paguani?",
+    "cash": "Para në dorë",
+    "card": "Kartë",
+    "billBroughtCard": "Stafi do të vijë në tavolinën tuaj me terminalin e kartave.",
+    "orderAgain": "Porositni përsëri të njëjtën",
+    "skipped": "Nuk ofrohet më: {names}",
+    "leaveReview": "Lini një vlerësim publik"
   },
   "tab": {
     "loading": "Duke ngarkuar…",
@@ -98,7 +107,9 @@
     "subtitle": "Gjithçka e porositur deri tani, sipas personit që e ka shtuar.",
     "nothingOrdered": "Nuk është porositur ende asgjë.",
     "note": "Shënim",
-    "tableTotal": "Totali i tavolinës"
+    "tableTotal": "Totali i tavolinës",
+    "shared": "Të përbashkëta",
+    "orders": "Porositë"
   },
   "offline": {
     "banner": "Jeni jashtë linje — po shfaqet menyja e fundit e ngarkuar. Porositë janë pezulluar derisa të riktheheni online."
@@ -131,5 +142,21 @@
     "join": "Bashkohuni",
     "joining": "Duke u lidhur…",
     "wrongCode": "Kodi është i gabuar ose ka skaduar. Kërkojini kamerierit një kod të ri."
+  },
+  "paused": {
+    "until": "Për momentin nuk pranojmë porosi nga telefoni. Mund të porosisni përsëri nga ora {time}.",
+    "today": "Porositë nga telefoni janë mbyllur për sot. Kamerieri do ta marrë me kënaqësi porosinë tuaj."
+  },
+  "wifi": {
+    "title": "Wi-Fi",
+    "network": "Rrjeti",
+    "password": "Fjalëkalimi",
+    "copy": "Kopjoni fjalëkalimin",
+    "copied": "U kopjua"
+  },
+  "ended": {
+    "title": "Faleminderit për vizitën",
+    "text": "Tavolina juaj është mbyllur.",
+    "stay": "Do të qëndroni më gjatë? Kërkoni një kod të ri tavoline për të porositur përsëri."
   }
 }

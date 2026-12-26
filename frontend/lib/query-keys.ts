@@ -29,5 +29,8 @@ export const queryKeys = {
     activeTableRequests: (token: string) => ['active-table-requests', token] as const,
     estimatedWait: (venueSlug: string) => ['estimated-wait', venueSlug] as const,
     publicMenu: (venueSlug: string) => ['public-menu', venueSlug] as const,
+    openVisits: (venueId: string) => ['open-visits', venueId] as const,
+    bill: (venueId: string, tableId: string) => ['bill', venueId, tableId] as const,
+    availability: (venueId: string) => ['menu-availability', venueId] as const,
     zReport: (venueId: string, date: string) => ['z-report', venueId, date] as const,
 };

@@ -13,6 +13,7 @@ import {getSessionToken, sessionHeaders} from '@/lib/session';
 import {api} from '@/lib/api';
 import {formatCents} from '@/lib/money';
 import {useCart} from '@/components/CartContext';
+import {useTableInfo} from '@/hooks/useTableInfo';
 
 export default function CartPage({
                                      params,
@@ -36,6 +37,8 @@ export default function CartPage({
         subtotalCents,
     } = useCart();
 
+    const {data: table, refetch: refetchTable} = useTableInfo(token);
+    const paused = Boolean(table?.ordersPausedUntil); // the banner above says until when
     const placeOrderMutation = usePlaceOrder(token);
     const bulkRemoveMutation =
         useBulkRemoveCartItems(token);
@@ -110,6 +113,8 @@ export default function CartPage({
                 );
 
                 setError(t('itemsRemoved'));
+            } else if (err instanceof ApiError && err.body?.code === 'ORDERS_PAUSED') {
+                await refetchTable();
             } else {
                 setError(
                     err instanceof Error
@@ -236,7 +241,7 @@ export default function CartPage({
                     {taxRatePercent != null && <Amount label={t('tax', {rate: taxRatePercent})} value={formatCents(taxCents, currency)}/>}
                 </>}
                 <div className="flex items-baseline justify-between text-lg font-semibold text-ink dark:text-white"><span>{t('total')}</span><span>{formatCents(grandTotalCents, currency)}</span></div>
-                <button onClick={placeOrder} disabled={submitting} className="btn-brand mt-3 w-full leading-5">{submitting ? t('placingOrder') : t('placeOrder')}</button>
+                <button onClick={placeOrder} disabled={submitting || paused} className="btn-brand mt-3 w-full leading-5">{submitting ? t('placingOrder') : t('placeOrder')}</button>
             </div>
         </div>
     );

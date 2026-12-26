@@ -9,6 +9,9 @@ interface TableRequest {
     type: 'CALL_WAITER' | 'REQUEST_BILL_CASH';
     status: 'PENDING' | 'ACKNOWLEDGED' | 'RESOLVED';
     createdAt: string;
+    tableId: string;
+    sessionId: string | null;
+    paymentMethod: 'CASH' | 'CARD' | null;
     guestCount: number | null;
     perPersonCentsAtRequest: number | null;
     table: { label: string };

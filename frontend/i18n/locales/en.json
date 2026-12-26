@@ -10,7 +10,10 @@
     "excludeAllergens": "Exclude (allergens)",
     "noItemsMatchFilters": "No items in this category match your filters.",
     "clearFilters": "Clear filters",
-    "categories": "Menu categories"
+    "categories": "Menu categories",
+    "search": "Search the menu",
+    "closeSearch": "Close search",
+    "noSearchResults": "Nothing on the menu matches “{term}”."
   },
   "recommendation": {
     "badge": "Chef’s pick tonight",
@@ -83,11 +86,9 @@
     "typicalWait": "Typical wait right now: ~{minutes} min",
     "total": "Total",
     "callWaiter": "Call waiter",
-    "payCash": "Pay with cash",
     "splitBillPrompt": "Splitting the bill? How many guests?",
     "noTip": "No tip",
     "requestBill": "Request bill",
-    "justBringBill": "Just bring the bill",
     "alreadyRequestedBill": "Someone at this table already requested the bill",
     "splittingWays": "— splitting {n} ways",
     "tapToAdjust": ". Tap below to adjust.",
@@ -99,7 +100,15 @@
     "submitting": "Submitting…",
     "thanksForFeedback": "Thanks for the feedback! 🙏",
     "addMoreItems": "Add more items",
-    "starLabel": "{n} of 5 stars"
+    "starLabel": "{n} of 5 stars",
+    "pay": "Pay",
+    "payHow": "How would you like to pay?",
+    "cash": "Cash",
+    "card": "Card",
+    "billBroughtCard": "Staff will come to your table with the card terminal.",
+    "orderAgain": "Order the same again",
+    "skipped": "No longer available: {names}",
+    "leaveReview": "Leave a public review"
   },
   "tab": {
     "loading": "Loading…",
@@ -107,7 +116,9 @@
     "subtitle": "Everything ordered so far, by who added it.",
     "nothingOrdered": "Nothing ordered yet.",
     "note": "Note",
-    "tableTotal": "Table total"
+    "tableTotal": "Table total",
+    "shared": "Shared",
+    "orders": "Orders"
   },
   "offline": {
     "banner": "You're offline — showing the last loaded menu. Ordering is paused until you're back online."
@@ -131,5 +142,21 @@
     "join": "Join table",
     "joining": "Joining…",
     "wrongCode": "That code is wrong or has expired. Ask your server for a new one."
+  },
+  "paused": {
+    "until": "We're not taking orders by phone right now. You can order again from {time}.",
+    "today": "Phone orders are closed for today. Your server is happy to take your order."
+  },
+  "wifi": {
+    "title": "Wi-Fi",
+    "network": "Network",
+    "password": "Password",
+    "copy": "Copy password",
+    "copied": "Copied"
+  },
+  "ended": {
+    "title": "Thank you for your visit",
+    "text": "Your table is closed.",
+    "stay": "Staying longer? Ask for a new table code to order again."
   }
 }

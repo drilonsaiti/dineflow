@@ -1,7 +1,7 @@
 'use client';
 
 import {use, useEffect, useRef, useState} from 'react';
-import {Plus, SlidersHorizontal, UtensilsCrossed} from 'lucide-react';
+import {Plus, Search, SlidersHorizontal, UtensilsCrossed, X} from 'lucide-react';
 import {useTranslations} from 'next-intl';
 import {usePublicMenu} from '@/hooks/usePublicMenu';
 import {ItemDetailModal} from '@/components/ItemDetailModal';
@@ -21,7 +21,7 @@ export interface PublicMenuItem {
     priceCents: number;
     isAvailable: boolean;
     isRecommended: boolean;
-    orderCountToday: number;
+    popularRank: number | null;
     availableTo: string | null;
     stockCount: number | null;
     tags: {
@@ -62,6 +62,7 @@ export default function MenuPage({params}: MenuPageProps) {
     const [activeItem, setActiveItem] = useState<PublicMenuItem | null>(null);
     const [excludedAllergens, setExcludedAllergens] = useState<string[]>([]);
     const [requiredDietary, setRequiredDietary] = useState<string[]>([]);
+    const [search, setSearch] = useState<string | null>(null); // null while the search is closed
 
     if (error && !menu) {
         return (
@@ -88,19 +89,24 @@ export default function MenuPage({params}: MenuPageProps) {
     const tags = [...new Map(allItems.flatMap((item) => item.tags.map(({tag}) => [tag.id, tag] as const))).values()];
     const filterCount = excludedAllergens.length + requiredDietary.length;
     const recommended = allItems.filter((item) => item.isRecommended && item.isAvailable);
-    const popular = allItems.filter((item) => item.isAvailable && !item.isRecommended && (item.orderCountToday ?? 0) > 0)
-        .sort((a, b) => (b.orderCountToday ?? 0) - (a.orderCountToday ?? 0)).slice(0, 6);
+    const popular = allItems.filter((item) => item.isAvailable && !item.isRecommended && item.popularRank != null)
+        .sort((a, b) => a.popularRank! - b.popularRank!).slice(0, 6);
 
     function passesFilters(item: PublicMenuItem) {
         const ids = item.tags.map(({tag}) => tag.id);
         return !excludedAllergens.some((id) => ids.includes(id)) && requiredDietary.every((id) => ids.includes(id));
     }
 
+    const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); // "creme" finds "Crème"
+    const term = plain(search ?? '').trim();
+    const found = term ? categories.flatMap((category) => category.items
+        .filter((item) => passesFilters(item) && [item.name, item.description, category.name].some((text) => text && plain(text).includes(term)))) : [];
+
     const flip = (id: string) => (ids: string[]) => ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id];
 
     return (
         <>
-            {(recommended.length > 0 || popular.length > 0) && <div className={`grid gap-x-6 gap-y-7 pt-6 md:px-6 ${recommended.length && popular.length ? 'lg:grid-cols-2' : ''}`}>
+            {search === null && (recommended.length > 0 || popular.length > 0) && <div className={`grid gap-x-6 gap-y-7 pt-6 md:px-6 ${recommended.length && popular.length ? 'lg:grid-cols-2' : ''}`}>
                 {recommended.length > 0 && <section aria-labelledby="chef-heading" className="px-4 md:px-0">
                     <h2 id="chef-heading" className="text-lg">{t('recommendation.badge')}</h2>
                     <div className="mt-3 space-y-3">{recommended.map((item) => <ChefPick key={item.id} item={item} currency={currency} onOpen={() => setActiveItem(item)}/>)}</div>
@@ -119,7 +125,9 @@ export default function MenuPage({params}: MenuPageProps) {
                 </section>}
             </div>}
 
-            <CategoryBar key={categories.map((category) => category.id).join()} categories={categories} label={t('menu.categories')}>
+            {search !== null && <SearchBar value={search} label={t('menu.search')} closeLabel={t('menu.closeSearch')} onChange={setSearch} onClose={() => setSearch(null)}/>}
+            {search === null && <CategoryBar key={categories.map((category) => category.id).join()} categories={categories} label={t('menu.categories')}>
+                {allItems.length > 8 && <button onClick={() => {setSearch(''); window.scrollTo({top: 0});}} aria-label={t('menu.search')} title={t('menu.search')} className="icon-btn rounded-none text-ink dark:text-white"><Search className="h-5 w-5" aria-hidden/></button>}
                 {tags.length > 0 && <Popover>
                     <PopoverTrigger aria-label={t('menu.dietaryFilters') + (filterCount ? ` (${filterCount})` : '')} className="icon-btn relative rounded-none text-ink dark:text-white">
                         <SlidersHorizontal className="h-5 w-5" aria-hidden/>
@@ -131,9 +139,14 @@ export default function MenuPage({params}: MenuPageProps) {
                         {filterCount > 0 && <button onClick={() => {setRequiredDietary([]); setExcludedAllergens([]);}} className="btn-ghost -mb-2 -ml-3">{t('menu.clearFilters')}</button>}
                     </PopoverContent>
                 </Popover>}
-            </CategoryBar>
+            </CategoryBar>}
 
-            <div className="space-y-10 px-4 pb-4 pt-6 md:px-6">
+            {term && <section aria-label={t('menu.search')} className="px-4 pb-4 pt-2 md:px-6">
+                {found.length === 0 ? <p role="status" className="py-10 text-center text-muted">{t('menu.noSearchResults', {term: search!.trim()})}</p>
+                    : <ul className="grid md:grid-cols-2 md:gap-x-10">{found.map((item) => <li key={item.id} className="border-b border-hairline-soft dark:border-white/10"><Dish item={item} currency={currency} soldOut={t('menu.unavailable')} onOpen={() => setActiveItem(item)}/></li>)}</ul>}
+            </section>}
+
+            {!term && <div className="space-y-10 px-4 pb-4 pt-6 md:px-6">
                 {categories.map((category) => {
                     const items = category.items.filter(passesFilters);
                     return <section key={category.id} id={`cat-${category.id}`} aria-labelledby={`heading-${category.id}`} className="scroll-mt-[72px]">
@@ -145,7 +158,7 @@ export default function MenuPage({params}: MenuPageProps) {
                             </ul>}
                     </section>;
                 })}
-            </div>
+            </div>}
 
             {activeItem && <ItemDetailModal item={activeItem} currency={currency} onClose={() => setActiveItem(null)}/>}
         </>
@@ -202,6 +215,15 @@ function TagPicker({title, tags, selected, onToggle}: {title: string; tags: Tag[
     </fieldset>;
 }
 
+function SearchBar({value, label, closeLabel, onChange, onClose}: {value: string; label: string; closeLabel: string; onChange: (value: string) => void; onClose: () => void}) {
+    return <div role="search" className="sticky top-0 z-10 flex items-center gap-1 border-b border-hairline bg-canvas px-4 focus-within:border-ink dark:border-white/10 dark:focus-within:border-white dark:bg-surface-dark md:px-6">
+        <Search className="h-5 w-5 shrink-0 text-muted" aria-hidden/>
+        <input type="text" enterKeyHint="search" autoFocus autoComplete="off" aria-label={label} placeholder={label} value={value} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => event.key === 'Escape' && onClose()}
+            className="min-h-14 min-w-0 flex-1 bg-transparent px-2 text-base text-ink !outline-none placeholder:text-muted dark:text-white"/>
+        <button onClick={onClose} aria-label={closeLabel} className="icon-btn -mr-2"><X className="h-5 w-5" aria-hidden/></button>
+    </div>;
+}
+
 /** Sticky row of categories that follows the page as the guest scrolls. */
 function CategoryBar({categories, label, children}: {categories: PublicCategory[]; label: string; children?: React.ReactNode}) {
     const [active, setActive] = useState(categories[0].id);
@@ -242,7 +264,7 @@ function CategoryBar({categories, label, children}: {categories: PublicCategory[
                     className={`min-h-[52px] shrink-0 border-b-[3px] px-3 pt-[3px] text-[15px] font-medium transition-colors ${active === id ? 'text-ink dark:text-white' : 'border-transparent text-muted hover:text-ink dark:hover:text-white'}`}
                     style={active === id ? {borderColor: 'var(--brand-color)'} : undefined}>{name}</button>)}
             </div>
-            {children && <div className="shrink-0 border-l border-hairline px-1 dark:border-white/10">{children}</div>}
+            {children && <div className="flex shrink-0 border-l border-hairline px-1 dark:border-white/10">{children}</div>}
         </div>
     </nav>;
 }
